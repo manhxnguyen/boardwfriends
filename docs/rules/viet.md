@@ -74,7 +74,7 @@ Tên tiếng Việt **Kẻ chán đời** (Tanner) và **Pháp sư câm** (Spell
 - **VIET-R-HALF-WOLF-01**: Bán sói bị cắn (không được che, không được cứu) thì thành Sói.
 - **VIET-R-TURN-01** (người thành Sói): sáng hôm sau biết mình đã thành Sói và biết mặt cả bầy; cả
   bầy cũng biết thêm thành viên mới. Từ đêm sau thức dậy và cắn cùng bầy. **Mất năng lực cũ**
-  (Tiên tri, Bảo vệ… không được gọi nữa). Tiên tri soi người này thấy là Sói. Thắng thua tính theo
+  (Tiên tri, Bảo vệ… không được gọi nữa; Thợ săn đã thành Sói chết thì không được bắn). Tiên tri soi người này thấy là Sói. Thắng thua tính theo
   phe Sói.
 - **VIET-R-CUPID-01**: Thần tình yêu được ghép chính mình. **[AD]** Hết giờ mà chưa chọn đủ 2 người
   thì ván không có đôi tình nhân.
@@ -89,7 +89,7 @@ Tên tiếng Việt **Kẻ chán đời** (Tanner) và **Pháp sư câm** (Spell
 
 ## 4. Ban ngày
 
-- Sáng ra công bố người chết đêm qua. Lộ vai theo lựa chọn của phòng: vai / chỉ phe / không.
+- Sáng ra công bố người chết đêm qua. Lộ vai theo lựa chọn của phòng: vai / chỉ phe / không (**mặc định: không**, hết ván mới lật tất cả).
 - **VIET-DAY-01** (bỏ phiếu nhanh, bật sẵn):
   - Thảo luận theo "Thời gian mỗi ngày". Quá nửa số người còn sống bấm **"Bỏ phiếu ngay"** thì bỏ
     phiếu sớm. Chủ phòng cũng có thể mở hoặc chốt phiếu.

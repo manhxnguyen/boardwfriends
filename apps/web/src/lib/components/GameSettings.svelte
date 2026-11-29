@@ -95,12 +95,11 @@
       <p class="mb-2 text-sm font-semibold text-slate-300">{t('modeLabel')}</p>
       {@render choices(modes)}
     </div>
-    {#if setup.mode === 'auto'}
-      <div>
-        <p class="mb-2 text-sm font-semibold text-slate-300">{t('revealLabel')}</p>
-        {@render choices(reveals)}
-      </div>
-    {/if}
+    <!-- Manual mode: the moderator's script follows this choice. -->
+    <div>
+      <p class="mb-2 text-sm font-semibold text-slate-300">{t('revealLabel')}</p>
+      {@render choices(reveals)}
+    </div>
   {/if}
 
   {#if setup.game === 'viet'}

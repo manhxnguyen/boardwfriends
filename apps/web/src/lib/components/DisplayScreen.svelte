@@ -382,7 +382,9 @@
               {#if seat.role}
                 <p class="mt-1 text-lg text-slate-300">
                   {ROLE_ICON[seat.role]}
-                  {roleText(seat.role).name}
+                  {roleText(seat.role).name}{seat.turned
+                    ? ` → ${ROLE_ICON.werewolf} ${roleText('werewolf').name}`
+                    : ''}
                 </p>
               {:else if seat.team}
                 <p class="mt-1 text-lg text-slate-300">{TEAM_TEXT[i18n.lang][seat.team]}</p>

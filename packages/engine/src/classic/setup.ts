@@ -29,7 +29,8 @@ export const EMPTY_SETUP: Setup = {
   oneNightRoles: {},
   moderatorId: null,
   publicRoles: true,
-  reveal: 'role',
+  // Decided 2026-11-29: nothing is announced about the dead until the game is over.
+  reveal: 'none',
   // The group's house rule (decided 2026-11-21): wolves already hunt on night 1.
   firstNightKill: true,
   // Official rule by default: the wolves must agree (UW-NIGHT-01).

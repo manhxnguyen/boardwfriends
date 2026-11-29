@@ -274,6 +274,7 @@
         lobby={room.lobby}
         roles={deck ?? {}}
         rules={game.setup?.game === 'viet' ? 'viet' : 'uw'}
+        reveal={game.setup?.reveal ?? 'none'}
         assignments={game.assignments}
         firstNightKill={game.setup?.firstNightKill === true}
         clock={game.clock ?? null}

@@ -21,7 +21,7 @@ export const SCRIPT: Record<Lang, ScriptText> = {
   vi: {
     sleep: 'Màn đêm buông xuống. Cả làng nhắm mắt lại.',
     wakeFirst: 'Trời sáng rồi. Mọi người mở mắt. (Đêm đầu không ai bị loại.)',
-    wakeLater: 'Trời sáng rồi. Mọi người mở mắt. Công bố người bị loại đêm qua và lật bài của họ.',
+    wakeLater: 'Trời sáng rồi. Mọi người mở mắt. Công bố người bị loại đêm qua.',
     calls: {
       cupid: {
         say: 'Thần tình yêu, mở mắt. Chọn hai người để se duyên… Thần tình yêu, nhắm mắt.',
@@ -88,8 +88,7 @@ export const SCRIPT: Record<Lang, ScriptText> = {
     sleep: 'Night falls. Everyone, close your eyes.',
     wakeFirst:
       'Morning comes. Everyone, open your eyes. (Nobody is eliminated on the first night.)',
-    wakeLater:
-      'Morning comes. Everyone, open your eyes. Announce who was eliminated last night and reveal their card.',
+    wakeLater: 'Morning comes. Everyone, open your eyes. Announce who was eliminated last night.',
     calls: {
       cupid: {
         say: 'Cupid, open your eyes. Choose two players to fall in love… Cupid, close your eyes.',
@@ -161,8 +160,7 @@ const VIET: Record<
   Partial<Omit<ScriptText, 'calls'>> & { calls: Partial<ScriptText['calls']> }
 > = {
   vi: {
-    wakeFirst:
-      'Trời sáng rồi. Mọi người mở mắt. Công bố người chết đêm qua và lật bài của họ (nếu phòng chọn lộ vai).',
+    wakeFirst: 'Trời sáng rồi. Mọi người mở mắt. Công bố người chết đêm qua.',
     calls: {
       bodyguard: {
         say: 'Bảo vệ, mở mắt. Chọn một người để bảo vệ đêm nay… Bảo vệ, nhắm mắt.',
@@ -198,8 +196,7 @@ const VIET: Record<
     ],
   },
   en: {
-    wakeFirst:
-      'Morning comes. Everyone, open your eyes. Announce last night’s dead and reveal their cards (if the room reveals roles).',
+    wakeFirst: 'Morning comes. Everyone, open your eyes. Announce last night’s dead.',
     calls: {
       bodyguard: {
         say: 'Bodyguard, open your eyes. Choose someone to protect tonight… Bodyguard, close your eyes.',

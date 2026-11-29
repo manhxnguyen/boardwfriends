@@ -305,6 +305,9 @@ export const playVi = {
   recapSavedElder: '{name} bị cắn nhưng còn mạng phụ.',
   recapBallotOut: '{name} bị treo cổ. Phiếu: {votes}',
   recapBallotNone: 'Không ai bị treo cổ. Phiếu: {votes}',
+  revealHintRole: 'Khi có người chết: lật bài của họ cho cả làng xem.',
+  revealHintTeam: 'Khi có người chết: chỉ nói họ thuộc phe nào, không lật bài.',
+  revealHintNone: 'Khi có người chết: không lật bài, không nói phe. Hết ván mới lật tất cả.',
 };
 
 export type PlayKey = keyof typeof playVi;
@@ -605,4 +608,7 @@ export const playEn: Record<PlayKey, string> = {
   recapSavedElder: '{name} was bitten but had a spare life.',
   recapBallotOut: '{name} was hanged. Votes: {votes}',
   recapBallotNone: 'Nobody was hanged. Votes: {votes}',
+  revealHintRole: 'When someone dies: show their card to the village.',
+  revealHintTeam: 'When someone dies: only say which team they were on; keep the card hidden.',
+  revealHintNone: 'When someone dies: no card, no team. Reveal everything at the end.',
 };

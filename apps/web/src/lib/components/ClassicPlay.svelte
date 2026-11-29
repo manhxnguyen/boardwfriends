@@ -218,7 +218,7 @@
           </HoldToReveal>
           <Notebook knowledge={you.knowledge} {names} />
         </section>
-        {#if you.turned && phase.kind !== 'over'}
+        {#if you.turned && you.alive && phase.kind !== 'over'}
           <p class="mt-3 rounded-xl bg-wolf/25 p-3 text-center text-sm font-semibold">
             {t('turnedBanner')}
           </p>
@@ -604,7 +604,9 @@
             {#if seat.role}
               <span class="text-sm">
                 {ROLE_ICON[seat.role]}
-                {roleText(seat.role).name}
+                {roleText(seat.role).name}{seat.turned
+                  ? ` → ${ROLE_ICON.werewolf} ${roleText('werewolf').name}`
+                  : ''}
               </span>
             {:else if seat.team}
               <span class="text-sm">{TEAM_TEXT[i18n.lang][seat.team]}</span>

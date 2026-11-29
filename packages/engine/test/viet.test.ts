@@ -277,6 +277,26 @@ describe('Ma sói Việt night', () => {
     expect(s.prompt('p3')).toMatchObject({ purpose: 'suspect' });
   });
 
+  it('a cursed Hunter no longer shoots', () => {
+    const s = new Sim([
+      'werewolf',
+      'cursed-wolf',
+      'hunter',
+      'villager',
+      'villager',
+      'villager',
+      'villager',
+    ]);
+    s.bite(['p1', 'p2'], 'p3').untilCall('curse').act('p2', ['p3']).untilDay();
+    s.do({ type: 'skip' });
+    for (const id of ['p1', 'p2', 'p4', 'p5', 'p6', 'p7'])
+      s.do({ type: 'ballot', playerId: id, target: 'p3' });
+    s.do({ type: 'ballot', playerId: 'p3', target: null });
+    expect(s.dead('p3')).toBe(true);
+    expect(s.game.phase.kind).toBe('dusk');
+    expect(s.game.pendingHunters).toEqual([]);
+  });
+
   it('the curse is kept when the Elder takes the bite', () => {
     const s = new Sim([
       'werewolf',
@@ -367,6 +387,12 @@ describe('Ma sói Việt day', () => {
     s.do({ type: 'ready', playerId: 'p4' });
     p = s.game.phase;
     expect(p.kind === 'day' && p.sub?.kind).toBe('ballot');
+  });
+
+  it('a late "vote now" tap after the vote opened is harmless', () => {
+    const s = toVote(['werewolf', 'villager', 'villager', 'villager', 'villager']);
+    for (const id of ['p2', 'p3', 'p4']) s.do({ type: 'ready', playerId: id });
+    expect(s.error({ type: 'ready', playerId: 'p5' })).toBeNull();
   });
 
   it('the most voted player is hanged; the Tanner wins only when hanged', () => {

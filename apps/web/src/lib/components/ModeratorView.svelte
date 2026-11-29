@@ -1,6 +1,13 @@
 <script lang="ts">
   import { nightScript, roleDef, type ScriptStep } from '@bwf/engine';
-  import type { Assignment, ClassicRules, GameClock, LobbyView, RoleCounts } from '@bwf/protocol';
+  import type {
+    Assignment,
+    ClassicRules,
+    GameClock,
+    LobbyView,
+    RevealMode,
+    RoleCounts,
+  } from '@bwf/protocol';
   import { FENCE_COLOR, ROLE_ICON } from '../content/roles.ts';
   import { roleText } from '../role-text.svelte.ts';
   import { scriptFor } from '../content/script.ts';
@@ -13,6 +20,7 @@
     lobby,
     roles,
     rules = 'uw',
+    reveal = 'none',
     assignments,
     firstNightKill = false,
     clock,
@@ -25,6 +33,8 @@
     lobby: LobbyView;
     roles: RoleCounts;
     rules?: ClassicRules;
+    /** What to announce about the dead (room setting). */
+    reveal?: RevealMode;
     assignments: Assignment[];
     firstNightKill?: boolean;
     /** Night/day counter everyone sees; the moderator moves it. */
@@ -59,6 +69,15 @@
 
   const nameOf = (id: string) => lobby.players.find((p) => p.id === id)?.name ?? '?';
   const script = $derived(scriptFor(i18n.lang, rules));
+  const revealHint = $derived(
+    t(
+      reveal === 'role'
+        ? 'revealHintRole'
+        : reveal === 'team'
+          ? 'revealHintTeam'
+          : 'revealHintNone',
+    ),
+  );
   // Ma sói Việt: wolves always hunt from night 1.
   const firstNight = $derived(
     nightScript(roles, 'first', rules === 'viet' || firstNightKill, rules),
@@ -99,6 +118,7 @@
     {/each}
     <li class="rounded-xl bg-night-900 p-4 text-lg">
       ☀️ {first && !firstNightKill ? script.wakeFirst : script.wakeLater}
+      <p class="mt-2 rounded-lg bg-moon/15 px-3 py-2 text-sm text-moon">📣 {revealHint}</p>
     </li>
   </ol>
 {/snippet}
@@ -188,6 +208,7 @@
     {:else if tab === 'later'}
       {@render night(laterNights, false)}
     {:else}
+      <p class="mb-2 rounded-xl bg-moon/15 p-4 text-moon">📣 {revealHint}</p>
       <ul class="flex flex-col gap-2">
         {#each script.day as line, i (i)}
           <li class="rounded-xl bg-night-900 p-4 leading-snug">{line}</li>

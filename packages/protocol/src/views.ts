@@ -200,6 +200,8 @@ export interface SeatView {
   /** Role or team as revealed to everyone (null while hidden). */
   role: ClassicRoleId | null;
   team: Team | null;
+  /** Shown with the role: this player had become a werewolf (Ma sói Việt). */
+  turned?: boolean;
 }
 
 export interface VoteRecord {

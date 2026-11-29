@@ -838,6 +838,8 @@ function startBallot(g: ClassicGame, at: number) {
 
 function ready(g: ClassicGame, playerId: string, now: number): ClassicResult {
   const p = g.phase;
+  // Several phones tap at once: a tap that arrives just after the vote opened is not an error.
+  if (g.quickVote && p.kind === 'day' && p.sub?.kind === 'ballot') return ok(g);
   if (!g.quickVote || p.kind !== 'day' || p.sub) return fail('wrong_phase');
   if (!g.alive[playerId]) return fail('not_allowed');
   const list = (p.ready ??= []);
@@ -924,8 +926,10 @@ function kill(g: ClassicGame, id: string, cause: DeathCause): Death[] {
   g.alive[id] = false;
   const role = g.roles[id]!;
   const viet = isViet(g);
-  // VIET-R-HUNTER-01: a poisoned Hunter cannot shoot.
-  if (role === 'hunter' && !(viet && cause === 'witch')) g.pendingHunters.push(id);
+  // VIET-R-HUNTER-01: a poisoned Hunter cannot shoot; a turned Hunter lost the gun (VIET-R-TURN-01).
+  if (role === 'hunter' && !(viet && cause === 'witch') && !isTurned(g, id)) {
+    g.pendingHunters.push(id);
+  }
   if (role === 'wolf-cub') g.memory.cubDiedPending = true;
   // VIET-R-TANNER-01: the Tanner only wins when the village hangs them.
   if (role === 'tanner' && (!viet || cause === 'vote')) g.memory.tannerWon = true;
@@ -1230,6 +1234,7 @@ export function classicView(game: ClassicGame, viewer: string | null, now: numbe
         alive: !dead,
         role: showRole ? role : null,
         team: showTeam ? teamOf(g, id) : null,
+        ...(showRole && isTurned(g, id) ? { turned: true } : {}),
       };
     }),
     phase: over ? phaseView(g) : hideNightCauses(phaseView(g)),
