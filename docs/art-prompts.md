@@ -13,6 +13,32 @@ Còn thiếu **16 vai**. Vai nào chưa có hình thì app vẫn dùng emoji, n�
 3. Đặt tên file đúng như cột **File**, bỏ vào `apps/web/src/assets/art/`. PNG hoặc WebP, dọc 5:7
    (1500×2100 hoặc 750×1050 đều được).
 
+## Cách nhanh: đưa cả file này cho ChatGPT hoặc Gemini
+
+Dùng được với ChatGPT (có tạo ảnh) hoặc Gemini. Midjourney không đọc được file.
+
+1. Mở cuộc trò chuyện mới. Đính kèm **file này** và **2 hình mẫu** `role-werewolf.webp`,
+   `role-witch.webp` (trong `apps/web/src/assets/art/`).
+2. Dán đoạn dưới đây rồi gửi.
+3. Mỗi lần AI tạo một hình. Tải hình về, đặt đúng tên AI ghi, rồi gõ **"tiếp"** để sang vai sau.
+   Hình nào chưa ưng thì gõ "làm lại" kèm điều muốn sửa.
+
+```text
+You are making card art for a werewolf party game. The attached markdown file lists 16 roles in
+tables (columns: File, role name in Vietnamese, accent colour, Subject). The two attached images
+are existing cards: match their style exactly (same flat vector cut-paper look, navy night sky,
+big pale-yellow moon behind the head, pine trees and village houses with lit windows on both
+sides, cream rim light, waist-up character, dark lower third).
+
+For each table row, in the order of the file (Ma Sói Việt first):
+- Build the prompt from the "Prompt chung" block in the file, replacing {ACCENT} with the row's
+  accent colour, then add the row's Subject line.
+- Generate ONE portrait image, aspect ratio 5:7, with no text, letters, numbers, border or frame.
+- Under the image, write only the file name from the File column, for example "role-cupid.png".
+Then stop and wait until I say "tiếp" before the next row. If I say "làm lại", redo the same row
+with my changes. Keep every character's style consistent with the reference cards.
+```
+
 ## Prompt chung
 
 ```text
