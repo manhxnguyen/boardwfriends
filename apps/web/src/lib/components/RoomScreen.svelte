@@ -191,6 +191,14 @@
   {/if}
 
   {#if room && conn.you && game}
+    {@const owner = room.lobby.ownerId ?? room.lobby.hostId}
+    {#if owner && room.lobby.hostId && owner !== room.lobby.hostId}
+      {@const nameOf = (id: string) => room.lobby.players.find((p) => p.id === id)?.name ?? '?'}
+      <!-- The owner is away: someone stands in until they reconnect. -->
+      <p class="mt-3 rounded-lg bg-moon/15 px-4 py-2 text-center text-sm text-moon" role="status">
+        👑 {t('hostStandIn', { host: nameOf(room.lobby.hostId), owner: nameOf(owner) })}
+      </p>
+    {/if}
     {#if game.phase === 'setup'}
       <!-- ───────────── Setup: lobby, settings, deck ───────────── -->
       <!-- Laptops: room/QR/players on the left, settings and deck on the right. -->

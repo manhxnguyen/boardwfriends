@@ -493,3 +493,16 @@ describe('night story (end-of-game recap)', () => {
     expect(oneNightView(sim.game, 'p2', sim.now).result?.story).toHaveLength(5);
   });
 });
+
+describe('vote now by majority (AD)', () => {
+  it('starts the vote once more than half of the players ask', () => {
+    const sim = started();
+    for (let i = 0; i < 30 && sim.game.phase.kind !== 'day'; i++) sim.next();
+    expect(sim.game.phase.kind).toBe('day');
+    sim.do({ type: 'ready', playerId: 'p1' }).do({ type: 'ready', playerId: 'p2' });
+    expect(sim.game.phase.kind).toBe('day');
+    sim.do({ type: 'ready', playerId: 'p3' });
+    expect(sim.game.phase.kind).toBe('vote');
+    expect(sim.error({ type: 'ready', playerId: 'p4' })).toBeNull();
+  });
+});

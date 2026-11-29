@@ -343,9 +343,10 @@
               big
             />
           </div>
-        {:else if phase.kind === 'day' && !phase.sub && play.quickVote}
+        {:else if phase.kind === 'day' && !phase.sub && (play.quickVote || phase.ready.length)}
           <p class="mt-4 text-2xl text-slate-200">
-            🗳️ {t('voteNowCount', {
+            {play.quickVote ? '🗳️' : '🌙'}
+            {t(play.quickVote ? 'voteNowCount' : 'endDayCount', {
               n: String(phase.ready.length),
               need: String(phase.readyNeeded),
             })}

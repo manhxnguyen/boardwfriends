@@ -140,7 +140,7 @@ boardwfriends/
 - Khoá màn hình làm rớt kết nối, nên app **tự vào lại đúng ghế** bằng `playerToken` lưu trong `localStorage`.
 - Dùng Screen Wake Lock để giữ màn hình sáng.
 - Mỗi phase có timeout phía server.
-- Nếu máy host rớt, có cơ chế chuyển quyền host.
+- Nếu máy host rớt, có cơ chế chuyển quyền host: sau 30 giây người kế tiếp làm chủ phòng tạm, chủ phòng gốc vào lại thì được trả quyền (AD-AUTO-18).
 
 ### 6.3 Chống lộ thông tin khi ngồi chung
 

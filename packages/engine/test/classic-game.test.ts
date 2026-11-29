@@ -799,3 +799,31 @@ describe('night/day clock shown to everyone', () => {
     expect(clock(sim)).toEqual({ kind: 'night', n: 2 });
   });
 });
+
+describe('everyone can do what the host button does (AD-AUTO-17)', () => {
+  it('more than half of the living end the discussion', () => {
+    const sim = started().untilDay(1);
+    const living = sim.living();
+    const half = Math.floor(living.length / 2);
+    for (const id of living.slice(0, half)) sim.do({ type: 'ready', playerId: id });
+    expect(sim.game.phase.kind).toBe('day');
+    sim.do({ type: 'ready', playerId: living[half]! });
+    expect(sim.game.phase.kind).toBe('night');
+    expect(sim.cues()).toContain('day-end');
+  });
+
+  it('more than half of the living cut a defense short', () => {
+    const sim = started().untilDay(1);
+    const [a, b, c] = sim.living();
+    sim.do({ type: 'ready', playerId: a! }); // forgotten when the nomination starts
+    sim.do({ type: 'nominate', by: a!, target: c! }).do({ type: 'second', by: b! });
+    const p = sim.game.phase;
+    expect(p.kind === 'day' && p.ready).toEqual([]);
+    const living = sim.living();
+    for (const id of living.slice(0, Math.floor(living.length / 2) + 1)) {
+      sim.do({ type: 'ready', playerId: id });
+    }
+    const after = sim.game.phase;
+    expect(after.kind === 'day' && after.sub?.kind).toBe('voting');
+  });
+});

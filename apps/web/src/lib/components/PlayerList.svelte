@@ -127,7 +127,8 @@
             >
               {t('rename')}
             </button>
-          {:else if isHost}
+          {:else if isHost && player.id !== (lobby.ownerId ?? lobby.hostId)}
+            <!-- A stand-in host cannot remove the owner they stand in for. -->
             <button
               type="button"
               class="min-h-11 px-2 text-sm text-wolf"

@@ -149,6 +149,24 @@
   );
 </script>
 
+<!-- What only the host's button could do, the living can do together (AD-AUTO-17). -->
+{#snippet together(ready: string[], needed: number, label: MessageKey, count: MessageKey)}
+  {@const pressed = !!conn.you && ready.includes(conn.you)}
+  <button
+    type="button"
+    class="w-full rounded-xl py-4 text-lg font-bold {pressed
+      ? 'bg-night-800 text-ok'
+      : 'bg-moon text-night-950'}"
+    disabled={pressed || view.paused}
+    onclick={() => conn.send({ t: 'ready' })}
+  >
+    {pressed ? t('voteNowDone') : t(label)}
+  </button>
+  <p class="mt-2 text-center text-sm text-slate-400">
+    {t(count, { n: String(ready.length), need: String(needed) })}
+  </p>
+{/snippet}
+
 <!-- Header: phase, clock, host controls -->
 <section
   class="sticky top-0 z-10 -mx-4 mt-3 bg-night-950/95 px-4 py-2 backdrop-blur phone-land:static! phone-land:mt-1 phone-land:py-1"
@@ -541,6 +559,11 @@
                 vibrate
               />
             </div>
+            {#if you.alive}
+              <div class="mt-4">
+                {@render together(phase.ready, phase.readyNeeded, 'voteNow', 'voteNowCount')}
+              </div>
+            {/if}
           {:else if phase.sub?.kind === 'voting'}
             <p class="text-center text-slate-300">
               {t('votesProgress', { n: String(phase.sub.voted), total: String(phase.sub.total) })}
@@ -554,23 +577,7 @@
                 : t('secondUnknown', { nominee: names(phase.sub.nominee) })}
             </p>
           {:else if quick && !phase.sub && you.alive}
-            {@const pressed = !!conn.you && phase.ready.includes(conn.you)}
-            <button
-              type="button"
-              class="w-full rounded-xl py-4 text-lg font-bold {pressed
-                ? 'bg-night-800 text-ok'
-                : 'bg-moon text-night-950'}"
-              disabled={pressed || view.paused}
-              onclick={() => conn.send({ t: 'ready' })}
-            >
-              {pressed ? t('voteNowDone') : t('voteNow')}
-            </button>
-            <p class="mt-2 text-center text-sm text-slate-400">
-              {t('voteNowCount', {
-                n: String(phase.ready.length),
-                need: String(phase.readyNeeded),
-              })}
-            </p>
+            {@render together(phase.ready, phase.readyNeeded, 'voteNow', 'voteNowCount')}
           {:else if canNominate}
             <p class="mb-2 text-sm text-slate-400">{t('nominateHint')}</p>
             <ul class="grid grid-cols-2 gap-2 lg:grid-cols-3">
@@ -586,6 +593,9 @@
                 </li>
               {/each}
             </ul>
+            <div class="mt-4">
+              {@render together(phase.ready, phase.readyNeeded, 'endDayVote', 'endDayCount')}
+            </div>
           {/if}
         {/if}
       </section>

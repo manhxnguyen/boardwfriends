@@ -58,7 +58,8 @@ export const ONE_NIGHT_TIMINGS: Omit<OneNightTimings, 'dayMs'> = {
 type Phase =
   | { kind: 'reveal' }
   | { kind: 'night'; step: number; endsAt: number }
-  | { kind: 'day'; endsAt: number }
+  /** `ready`: players who asked to vote now (saved games: missing). */
+  | { kind: 'day'; endsAt: number; ready?: string[] }
   | { kind: 'vote'; endsAt: number }
   | { kind: 'over'; winners: Winner[] };
 
@@ -96,6 +97,7 @@ export type OneNightAction =
   | { type: 'accuse'; playerId: string; target: string }
   | { type: 'pause'; paused: boolean }
   | { type: 'skip' }
+  | { type: 'ready'; playerId: string }
   | { type: 'tick' };
 
 export type OneNightResultT = { ok: true; game: OneNightGame } | { ok: false; error: ErrorCode };
@@ -196,6 +198,17 @@ export function applyOneNight(
         return ok(g);
       }
       return fail('wrong_phase');
+    case 'ready': {
+      // AD: more than half of the players asking for the vote starts it, like the host's button.
+      const p = g.phase;
+      if (p.kind === 'vote') return ok(g); // a tap that lands just after the vote opened
+      if (p.kind !== 'day') return fail('wrong_phase');
+      if (!g.seats.includes(action.playerId)) return fail('no_card');
+      const list = (p.ready ??= []);
+      if (!list.includes(action.playerId)) list.push(action.playerId);
+      if (list.length > g.seats.length / 2) startVote(g, now);
+      return ok(g);
+    }
     default: {
       const exhaustive: never = action;
       return exhaustive;
@@ -581,7 +594,12 @@ function phaseView(g: OneNightGame): OneNightPhaseView {
     case 'night':
       return { kind: 'night', call: g.calls[p.step]!, endsAt: p.endsAt };
     case 'day':
-      return { kind: 'day', endsAt: p.endsAt };
+      return {
+        kind: 'day',
+        endsAt: p.endsAt,
+        ready: [...(p.ready ?? [])],
+        readyNeeded: Math.floor(g.seats.length / 2) + 1,
+      };
     case 'vote':
       return {
         kind: 'vote',

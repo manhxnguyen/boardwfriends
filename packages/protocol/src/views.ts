@@ -25,6 +25,8 @@ export interface PlayerView {
 export interface LobbyView {
   code: string;
   hostId: string | null;
+  /** The room's real host; differs from `hostId` while someone stands in for them. */
+  ownerId?: string | null;
   /** Seating order (used by the Insomniac). */
   players: PlayerView[];
   /** Narrator screens currently connected. */
@@ -313,7 +315,8 @@ export interface ClassicView {
 export type OneNightPhaseView =
   | { kind: 'reveal'; seen: number; total: number }
   | { kind: 'night'; call: string; endsAt: number }
-  | { kind: 'day'; endsAt: number }
+  /** `ready`: players who asked to vote now; `readyNeeded` of them start the vote. */
+  | { kind: 'day'; endsAt: number; ready?: string[]; readyNeeded?: number }
   | { kind: 'vote'; endsAt: number; voted: number; total: number }
   | { kind: 'over'; winners: Winner[] };
 

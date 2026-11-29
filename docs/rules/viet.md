@@ -2,7 +2,7 @@
 
 Ma Sói Việt là bộ luật thứ ba của app, cạnh Ma Sói Cổ điển (Ultimate Werewolf,
 [classic.md](classic.md)) và Ma Sói Một Đêm ([one-night.md](one-night.md)). Đây là cách chơi phổ
-biến ở Việt Nam, do nhóm chốt ngày **29/11/2026**. App dùng chung engine với Ma Sói Cổ điển
+biến ở Việt Nam, **tổng hợp từ internet**; nhóm chốt các điểm còn mơ hồ ngày **29/11/2026**. App dùng chung engine với Ma Sói Cổ điển
 (`rules: 'viet'`): ban đêm vẫn gọi lần lượt từng vai, có người dẫn truyện đọc.
 
 - Phòng mới mặc định là **Ma Sói Việt**, **app tự dẫn**, **chia vai tự động** và **bỏ phiếu

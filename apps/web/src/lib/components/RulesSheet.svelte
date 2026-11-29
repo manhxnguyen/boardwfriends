@@ -150,7 +150,9 @@
       {/each}
     </div>
 
-    <p class="mt-3 text-xs leading-snug text-slate-400">{t('rulesNote')}</p>
+    <p class="mt-3 text-xs leading-snug text-slate-400">
+      {t(tab === 'viet' ? 'rulesNoteViet' : 'rulesNote')}
+    </p>
 
     {#each sections as section (section.title)}
       <section class="mt-5">

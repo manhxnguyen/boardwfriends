@@ -38,6 +38,8 @@ Không cần cài gì, chỉ cần mở trang web.
 1. Trên màn hình dẫn truyện, mở **<https://boardwfriends.bwf-web.workers.dev>**, kéo xuống cuối trang
    chủ và bấm **“Tạo phòng trên màn hình này”**. Màn hình hiện mã QR lớn và mã phòng.
 2. Mọi người quét mã QR bằng điện thoại. Người vào đầu tiên là **chủ phòng**, chọn bộ bài và bắt đầu.
+   Chủ phòng mất kết nối quá 30 giây thì người kế tiếp làm chủ phòng tạm; chủ phòng vào lại sẽ được
+   trả quyền.
 3. Bấm **“🔊 Bật âm thanh”** trên màn hình dẫn truyện (trình duyệt chỉ cho phát tiếng sau một cú bấm).
 
 Nếu phòng đã được tạo trên điện thoại, màn hình dẫn truyện vào bằng **“Màn hình dẫn truyện” → nhập
@@ -199,6 +201,8 @@ Nothing to install: just open the site.
    a big QR code and the room code.
 2. Everyone scans the QR code with their phone. The first to join is the **host**, who picks the deck
    and starts.
+   If the host is offline for more than 30 seconds, the next player stands in; the host gets the
+   role back on return.
 3. Press **“🔊 Bật âm thanh”** (Enable sound) on the narrator screen; browsers only play sound after a
    click.
 

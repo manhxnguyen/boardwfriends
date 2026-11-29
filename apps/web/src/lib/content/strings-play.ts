@@ -257,6 +257,8 @@ export const playVi = {
   rolesTitle: 'Các vai',
   inThisGame: 'trong ván này',
   sourcesTitle: 'Nguồn tham khảo',
+  rulesNoteViet:
+    'Luật Ma Sói Việt được tổng hợp từ internet và viết lại bằng lời của nhóm. Mỗi dòng ghi nguồn (“VN” = luật tổng hợp, “AD” = app tự quyết); chạm vào để xem nguồn ở cuối trang.',
   rulesNote:
     'Luật được tóm tắt bằng lời của nhóm, dựa trên tài liệu chính thức của Bezier Games. Mỗi dòng ghi nguồn (ví dụ “GS tr.3” = tài liệu GS, trang 3); chạm vào để xem nguồn ở cuối trang.',
   rulesCopyright:
@@ -308,6 +310,10 @@ export const playVi = {
   revealHintRole: 'Khi có người chết: lật bài của họ cho cả làng xem.',
   revealHintTeam: 'Khi có người chết: chỉ nói họ thuộc phe nào, không lật bài.',
   revealHintNone: 'Khi có người chết: không lật bài, không nói phe. Hết ván mới lật tất cả.',
+  hostStandIn:
+    '{owner} đang mất kết nối. {host} làm chủ phòng tạm, {owner} vào lại sẽ được trả quyền.',
+  endDayVote: '🌙 Kết thúc ngày, đi ngủ',
+  endDayCount: '{n}/{need} người muốn kết thúc ngày',
 };
 
 export type PlayKey = keyof typeof playVi;
@@ -560,6 +566,8 @@ export const playEn: Record<PlayKey, string> = {
   rolesTitle: 'Roles',
   inThisGame: 'in this game',
   sourcesTitle: 'Sources',
+  rulesNoteViet:
+    'The Ma Sói Việt rules were gathered from the internet and rewritten in the group’s own words. Each line cites its source (“VN” = gathered rules, “AD” = app decision); tap it to see the source at the bottom.',
   rulesNote:
     'Rules summarised in our own words from the official Bezier Games documents. Each line cites its source (e.g. “GS p.3” = document GS, page 3); tap it to jump to the source list.',
   rulesCopyright:
@@ -611,4 +619,8 @@ export const playEn: Record<PlayKey, string> = {
   revealHintRole: 'When someone dies: show their card to the village.',
   revealHintTeam: 'When someone dies: only say which team they were on; keep the card hidden.',
   revealHintNone: 'When someone dies: no card, no team. Reveal everything at the end.',
+  hostStandIn:
+    '{owner} lost the connection. {host} is the host for now; {owner} gets it back on return.',
+  endDayVote: '🌙 End the day, go to sleep',
+  endDayCount: '{n}/{need} want to end the day',
 };

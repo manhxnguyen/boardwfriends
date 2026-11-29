@@ -90,6 +90,7 @@ describe('join', () => {
       code: 'ABCD',
       displays: 0,
       hostId: 'p1',
+      ownerId: 'p1',
       players: [
         { id: 'p1', name: 'An', connected: true, isHost: true },
         { id: 'p2', name: 'Binh', connected: true, isHost: false },
@@ -160,6 +161,37 @@ describe('host migration', () => {
     ).state;
     const { state } = run([{ type: 'tick' }], { state: before, now: T0 + HOST_GRACE_MS * 2 });
     expect(state.hostId).toBe('p1');
+  });
+
+  it('gives the role back to the owner when they reconnect', () => {
+    const moved = run([{ type: 'tick' }], { state: hostDropped(), now: T0 + HOST_GRACE_MS }).state;
+    expect(moved.hostId).toBe('p2');
+    expect(moved.ownerId).toBe('p1');
+    expect(lobbyView(moved).ownerId).toBe('p1');
+    const { state, events } = run([{ type: 'connected', playerId: 'p1' }], { state: moved });
+    expect(state.hostId).toBe('p1');
+    expect(events).toEqual([{ type: 'host_changed', hostId: 'p1' }]);
+  });
+
+  it('gives the role back when the owner rejoins with their token', () => {
+    const moved = run([{ type: 'tick' }], { state: hostDropped(), now: T0 + HOST_GRACE_MS }).state;
+    const { state } = run([{ type: 'join', token: 'token-An', name: 'An' }], { state: moved });
+    expect(state.hostId).toBe('p1');
+  });
+
+  it('a stand-in host cannot kick the owner', () => {
+    const moved = run([{ type: 'tick' }], { state: hostDropped(), now: T0 + HOST_GRACE_MS }).state;
+    expectError(
+      applyLobby(moved, { type: 'kick', by: 'p2', target: 'p1' }, ctxAt(T0)),
+      'not_allowed',
+    );
+  });
+
+  it('when the stand-in leaves, the owner takes over if connected', () => {
+    const moved = run([{ type: 'tick' }], { state: hostDropped(), now: T0 + HOST_GRACE_MS }).state;
+    const { state } = run([{ type: 'leave', playerId: 'p2' }], { state: moved });
+    expect(state.hostId).toBe('p3'); // the owner is still offline
+    expect(state.ownerId).toBe('p1');
   });
 
   it('hands host to the next player when the host leaves', () => {

@@ -7,8 +7,11 @@ import { MAX_PLAYERS, type ErrorCode, type LobbyView } from '@bwf/protocol';
  * `EngineContext` so every transition is deterministic and testable.
  */
 
-/** A disconnected host keeps the role this long before it moves to someone else. */
-export const HOST_GRACE_MS = 60_000;
+/**
+ * A disconnected host keeps the role this long before it moves to someone else. The move is
+ * temporary: the room's owner gets the role back as soon as they reconnect (decided 2026-11-29).
+ */
+export const HOST_GRACE_MS = 30_000;
 /** A room with no activity for this long is deleted. */
 export const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 
@@ -26,6 +29,12 @@ export interface LobbyState {
   createdAt: number;
   lastActivityAt: number;
   hostId: string | null;
+  /**
+   * The room's real host (first to join, or whoever took over when they left for good). While
+   * they are away someone else stands in; they get the role back when they reconnect.
+   * Saved rooms: missing = the current host.
+   */
+  ownerId?: string | null;
   /** When the current host lost its connection; null while the host is connected. */
   hostLostAt: number | null;
   /** Ordered by join time (oldest first). */
@@ -57,7 +66,15 @@ export type LobbyResult =
   { ok: true; state: LobbyState; events: LobbyEvent[] } | { ok: false; error: ErrorCode };
 
 export function createLobby(code: string, now: number): LobbyState {
-  return { code, createdAt: now, lastActivityAt: now, hostId: null, hostLostAt: null, players: [] };
+  return {
+    code,
+    createdAt: now,
+    lastActivityAt: now,
+    hostId: null,
+    ownerId: null,
+    hostLostAt: null,
+    players: [],
+  };
 }
 
 export function applyLobby(
@@ -94,6 +111,7 @@ export function lobbyView(state: LobbyState, displays = 0): LobbyView {
     code: state.code,
     displays,
     hostId: state.hostId,
+    ownerId: ownerOf(state),
     players: state.players.map((p) => ({
       id: p.id,
       name: p.name,
@@ -125,11 +143,11 @@ function join(state: LobbyState, token: string, name: string, ctx: EngineContext
     const players = state.players.map((p) =>
       p.id === existing.id ? { ...p, name, connected: true } : p,
     );
-    const next = withHostReconnected({ ...state, players, lastActivityAt: ctx.now }, existing.id);
+    const back = withHostReconnected({ ...state, players, lastActivityAt: ctx.now }, existing.id);
     return {
       ok: true,
-      state: next,
-      events: [{ type: 'joined', playerId: existing.id, rejoined: true }],
+      state: back.state,
+      events: [{ type: 'joined', playerId: existing.id, rejoined: true }, ...back.events],
     };
   }
 
@@ -139,7 +157,7 @@ function join(state: LobbyState, token: string, name: string, ctx: EngineContext
   const events: LobbyEvent[] = [{ type: 'joined', playerId: player.id, rejoined: false }];
   let next: LobbyState = { ...state, players: [...state.players, player], lastActivityAt: ctx.now };
   if (next.hostId === null) {
-    next = { ...next, hostId: player.id, hostLostAt: null };
+    next = { ...next, hostId: player.id, ownerId: player.id, hostLostAt: null };
     events.push({ type: 'host_changed', hostId: player.id });
   }
   return { ok: true, state: next, events };
@@ -154,11 +172,8 @@ function setConnected(
   if (!state.players.some((p) => p.id === playerId)) return { ok: false, error: 'unknown_player' };
   const players = state.players.map((p) => (p.id === playerId ? { ...p, connected } : p));
   let next: LobbyState = { ...state, players, lastActivityAt: ctx.now };
-  if (playerId === state.hostId) {
-    next = connected
-      ? withHostReconnected(next, playerId)
-      : { ...next, hostLostAt: state.hostLostAt ?? ctx.now };
-  }
+  if (connected) return { ok: true, ...withHostReconnected(next, playerId) };
+  if (playerId === state.hostId) next = { ...next, hostLostAt: state.hostLostAt ?? ctx.now };
   return { ok: true, state: next, events: [] };
 }
 
@@ -176,6 +191,8 @@ function rename(
 function kick(state: LobbyState, by: string, target: string, ctx: EngineContext): LobbyResult {
   if (by !== state.hostId) return { ok: false, error: 'not_host' };
   if (by === target) return { ok: false, error: 'cannot_kick_self' };
+  // A stand-in host cannot remove the owner they are standing in for.
+  if (target === ownerOf(state)) return { ok: false, error: 'not_allowed' };
   return remove(state, target, 'kicked', ctx);
 }
 
@@ -189,11 +206,17 @@ function remove(
   const players = state.players.filter((p) => p.id !== playerId);
   let next: LobbyState = { ...state, players, lastActivityAt: ctx.now };
   const events: LobbyEvent[] = [{ type: reason, playerId }];
+  const owner = ownerOf(state);
   if (playerId === state.hostId) {
-    const successor = pickSuccessor(players);
+    // The owner takes over again if they are here; otherwise the next player.
+    const ownerHere = players.find((p) => p.id === owner && p.connected);
+    const successor = ownerHere ?? pickSuccessor(players);
     next = { ...next, hostId: successor?.id ?? null, hostLostAt: null };
     events.push({ type: 'host_changed', hostId: next.hostId });
   }
+  // The owner left for good: whoever hosts now owns the room.
+  if (playerId === owner) next = { ...next, ownerId: next.hostId };
+  else next = { ...next, ownerId: owner };
   return { ok: true, state: next, events };
 }
 
@@ -221,9 +244,14 @@ function tick(state: LobbyState, ctx: EngineContext): LobbyResult {
   }
   return {
     ok: true,
-    state: { ...state, hostId: successor.id, hostLostAt: null },
+    // The owner is remembered so they get the role back when they return.
+    state: { ...state, ownerId: ownerOf(state), hostId: successor.id, hostLostAt: null },
     events: [{ type: 'host_changed', hostId: successor.id }],
   };
+}
+
+function ownerOf(state: LobbyState): string | null {
+  return state.ownerId === undefined ? state.hostId : state.ownerId;
 }
 
 /** Oldest connected player, falling back to the oldest player overall. */
@@ -231,6 +259,17 @@ function pickSuccessor(players: readonly Player[]): Player | undefined {
   return players.find((p) => p.connected) ?? players[0];
 }
 
-function withHostReconnected(state: LobbyState, playerId: string): LobbyState {
-  return playerId === state.hostId ? { ...state, hostLostAt: null } : state;
+/** The host is back, or the owner is back and takes the role over from the stand-in. */
+function withHostReconnected(
+  state: LobbyState,
+  playerId: string,
+): { state: LobbyState; events: LobbyEvent[] } {
+  if (playerId === state.hostId) return { state: { ...state, hostLostAt: null }, events: [] };
+  if (playerId === ownerOf(state)) {
+    return {
+      state: { ...state, hostId: playerId, hostLostAt: null },
+      events: [{ type: 'host_changed', hostId: playerId }],
+    };
+  }
+  return { state, events: [] };
 }

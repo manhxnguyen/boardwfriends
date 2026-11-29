@@ -150,7 +150,7 @@ Xét theo **lá đang ở trước mặt mỗi người lúc cuối ván**.
 - Ai cũng có thao tác để bấm trong mọi lượt đêm (ON-NIGHT, chống đoán vai). Người không có vai trong lượt đó được hỏi "Bạn nghi ai là Sói?".
 - Mỗi lượt gọi kéo dài **12 giây**, kể cả vai đang nằm ở giữa bàn.
 - Bợm rượu không chọn kịp thì app chọn ngẫu nhiên một lá giữa ([OW]: bắt buộc).
-- Thảo luận: mặc định 5 phút (chủ phòng chỉnh 1–15 phút). Chủ phòng có thể chuyển sang bỏ phiếu sớm. Bỏ phiếu: 30 giây, kết thúc sớm khi tất cả đã chọn.
+- Thảo luận: mặc định 5 phút (chủ phòng chỉnh 1–15 phút). Chủ phòng có thể chuyển sang bỏ phiếu sớm; quá nửa người chơi bấm "Bỏ phiếu ngay" cũng vậy (AD-AUTO-17). Bỏ phiếu: 30 giây, kết thúc sớm khi tất cả đã chọn.
 - Lượt của Kẻ sao chép dài **20 giây**, vì có thể vừa xem vừa phải làm hành động của vai mới chép. Kẻ sao chép chép Bợm rượu mà không chọn kịp thì app chọn ngẫu nhiên.
 - Thông tin Kẻ trộm, Tiên tri hay Kẻ mất ngủ nhìn thấy là **lá bài thật** (ví dụ "Kẻ sao chép"), giống như khi chơi bằng bài giấy. Vai mà lá đó đại diện chỉ được công bố lúc kết quả.
 

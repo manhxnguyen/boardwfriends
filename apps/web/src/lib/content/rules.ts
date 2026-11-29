@@ -34,9 +34,9 @@ export const SOURCES: Record<Lang, Record<GameKind, Source[]>> = {
     viet: [
       {
         id: 'VN',
-        title: 'Luật Ma sói Việt của nhóm',
+        title: 'Luật Ma Sói Việt tổng hợp từ internet',
         detail:
-          'Luật chơi phổ biến ở Việt Nam, do nhóm chốt ngày 29/11/2026 (docs/rules/viet.md). Gọi vai lần lượt như Ultimate Werewolf, cộng thêm luật nhà.',
+          'Cách chơi Ma Sói phổ biến ở Việt Nam, tổng hợp từ nhiều nguồn trên internet, rồi nhóm chốt các điểm còn mơ hồ ngày 29/11/2026 (docs/rules/viet.md).',
       },
       {
         id: 'AD',
@@ -91,9 +91,9 @@ export const SOURCES: Record<Lang, Record<GameKind, Source[]>> = {
     viet: [
       {
         id: 'VN',
-        title: 'The group’s Ma sói Việt rules',
+        title: 'Ma Sói Việt rules gathered from the internet',
         detail:
-          'Werewolf as commonly played in Vietnam, settled by the group on 29 Nov 2026 (docs/rules/viet.md). Roles are called one by one as in Ultimate Werewolf, plus house rules.',
+          'Werewolf as commonly played in Vietnam, gathered from many sources on the internet; the group settled the unclear points on 29 Nov 2026 (docs/rules/viet.md).',
       },
       {
         id: 'AD',

@@ -537,11 +537,12 @@ function toOneNight(action: PlayAction): OneNightAction | null {
       };
     case 'accuse':
       return { type: 'accuse', playerId: action.playerId, target: action.target };
+    case 'ready':
+      return { type: 'ready', playerId: action.playerId };
     case 'nominate':
     case 'second':
     case 'vote':
     case 'ballot':
-    case 'ready':
       return null;
     case 'voice':
       switch (action.cmd) {

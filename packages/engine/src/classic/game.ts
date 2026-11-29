@@ -748,6 +748,7 @@ function nominate(g: ClassicGame, by: string | null, target: string, now: number
   p.remainingMs = Math.max(0, p.endsAt - now);
   p.endsAt = null;
   p.sub = { kind: 'nominated', by, nominee: target, endsAt: now + g.timings.secondMs };
+  p.ready = [];
   cue(g, { k: 'nominated', by, nominee: target });
   return ok(g);
 }
@@ -778,6 +779,7 @@ function startVoting(g: ClassicGame, at: number) {
   // The Village Idiot always votes to eliminate [RR p.1].
   for (const id of aliveWith(g, 'village-idiot')) votes[id] = 'eliminate';
   p.sub = { kind: 'voting', nominee: p.sub.nominee, endsAt: at + g.timings.voteMs, votes };
+  p.ready = [];
   cue(g, { k: 'voting', nominee: p.sub.nominee });
 }
 
@@ -833,19 +835,30 @@ function startBallot(g: ClassicGame, at: number) {
   p.remainingMs = p.endsAt === null ? p.remainingMs : Math.max(0, p.endsAt - at);
   p.endsAt = null;
   p.sub = { kind: 'ballot', endsAt: at + g.timings.ballotMs, votes: {} };
+  p.ready = [];
   cue(g, { k: 'ballot' });
 }
 
+/**
+ * AD-AUTO-17: what only the host could do, the living can do together. More than half of them
+ * asking moves the day on: quick vote → open the vote; UW discussion → end the day; UW defense →
+ * vote now. The list starts over at every step of the day.
+ */
 function ready(g: ClassicGame, playerId: string, now: number): ClassicResult {
   const p = g.phase;
-  // Several phones tap at once: a tap that arrives just after the vote opened is not an error.
-  if (g.quickVote && p.kind === 'day' && p.sub?.kind === 'ballot') return ok(g);
-  if (!g.quickVote || p.kind !== 'day' || p.sub) return fail('wrong_phase');
+  if (p.kind !== 'day') return fail('wrong_phase');
   if (!g.alive[playerId]) return fail('not_allowed');
+  // Several phones tap at once: a tap that lands just after the day moved on is not an error.
+  if (p.sub && (g.quickVote || p.sub.kind !== 'defense')) return ok(g);
   const list = (p.ready ??= []);
   if (!list.includes(playerId)) list.push(playerId);
-  // More than half of the living players: vote now.
-  if (list.filter((id) => g.alive[id]).length > aliveIds(g).length / 2) startBallot(g, now);
+  if (list.filter((id) => g.alive[id]).length <= aliveIds(g).length / 2) return ok(g);
+  if (g.quickVote) startBallot(g, now);
+  else if (p.sub?.kind === 'defense') startVoting(g, now);
+  else {
+    cue(g, { k: 'day-end' });
+    startNight(g, now);
+  }
   return ok(g);
 }
 
@@ -894,6 +907,7 @@ function resumeDiscussion(g: ClassicGame, at: number) {
   if (p.kind !== 'day') return;
   const remaining = Math.max(p.remainingMs, g.timings.minResumeMs);
   p.sub = null;
+  p.ready = [];
   p.endsAt = at + remaining;
   p.warned = p.warned || remaining <= g.timings.warningMs;
 }

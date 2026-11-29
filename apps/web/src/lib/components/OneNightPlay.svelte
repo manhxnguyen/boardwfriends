@@ -182,6 +182,26 @@
               {t('votesProgress', { n: String(phase.voted), total: String(phase.total) })}
             </p>
           {/if}
+        {:else if phase.kind === 'day'}
+          <!-- Like the host's "vote now" button, by majority (AD). -->
+          {@const ready = phase.ready ?? []}
+          {@const pressed = !!conn.you && ready.includes(conn.you)}
+          <button
+            type="button"
+            class="w-full rounded-xl py-4 text-lg font-bold {pressed
+              ? 'bg-night-800 text-ok'
+              : 'bg-moon text-night-950'}"
+            disabled={pressed || view.paused}
+            onclick={() => conn.send({ t: 'ready' })}
+          >
+            {pressed ? t('voteNowDone') : t('voteNow')}
+          </button>
+          <p class="mt-2 text-center text-sm text-slate-400">
+            {t('voteNowCount', {
+              n: String(ready.length),
+              need: String(phase.readyNeeded ?? Math.floor(view.seats.length / 2) + 1),
+            })}
+          </p>
         {:else if phase.kind === 'over' && view.result}
           <p class="text-center text-2xl font-bold">{youWon ? t('youWon') : t('youLost')}</p>
         {/if}
