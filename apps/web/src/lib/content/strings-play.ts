@@ -239,7 +239,7 @@ export const playVi = {
   localVoiceHint:
     'Dùng VieNeu chạy trên chính máy này (lệnh “pnpm voice”). Trình duyệt có thể hỏi quyền truy cập mạng nội bộ: hãy cho phép.',
   localVoiceError:
-    'Không thấy VieNeu trên máy này. Hãy chạy VieNeu và “pnpm voice” (xem README), cho phép trình duyệt truy cập mạng nội bộ, rồi bấm lại nút.',
+    'Không kết nối được tới VieNeu trên máy này. Kiểm tra theo thứ tự: (1) VieNeu đang chạy trong một cửa sổ terminal; (2) lệnh “pnpm voice” đang chạy trong cửa sổ khác; (3) Chrome được phép truy cập mạng cục bộ. Xong thì bấm lại nút.',
   voiceDevice: 'Giọng của máy này',
   sfxHowl: 'Tiếng sói hú',
   sfxTest: 'Nghe thử tiếng hú',
@@ -554,7 +554,7 @@ export const playEn: Record<PlayKey, string> = {
   localVoiceHint:
     'Use VieNeu running on this very computer (“pnpm voice”). The browser may ask for local network access: allow it.',
   localVoiceError:
-    'VieNeu was not found on this computer. Run VieNeu and “pnpm voice” (see the README), allow local network access, then press the button again.',
+    'Could not reach VieNeu on this computer. Check in order: (1) VieNeu is running in a terminal window; (2) “pnpm voice” is running in another one; (3) Chrome may access the local network. Then press the button again.',
   voiceDevice: 'This device’s voices',
   sfxHowl: 'Wolf howl',
   sfxTest: 'Test the howl',
