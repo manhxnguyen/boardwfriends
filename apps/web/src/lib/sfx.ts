@@ -1,13 +1,51 @@
 /**
- * Sound effects made with the Web Audio API: no audio files to download or license, and they work
- * offline on the LAN server.
+ * Sound effects. A recorded howl dropped in src/assets/sfx (howl.mp3, .ogg, .m4a or .wav) is used
+ * when present; otherwise the howl is synthesized with the Web Audio API (no file, works offline).
  */
+
+const recorded = Object.values(
+  import.meta.glob('../assets/sfx/howl.{mp3,ogg,m4a,wav,webm}', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }) as Record<string, string>,
+)[0];
+
+let recordedBuffer: Promise<AudioBuffer | null> | null = null;
+
+/** Plays the recorded howl if there is one; resolves false when the synthesized one is needed. */
+async function playRecorded(ctx: BaseAudioContext, volume: number): Promise<boolean> {
+  if (!recorded) return false;
+  recordedBuffer ??= fetch(recorded)
+    .then((r) => r.arrayBuffer())
+    .then((b) => ctx.decodeAudioData(b))
+    .catch(() => null);
+  const buffer = await recordedBuffer;
+  if (!buffer) return false;
+  const gain = ctx.createGain();
+  gain.gain.value = volume;
+  gain.connect(ctx.destination);
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  source.connect(gain);
+  await new Promise<void>((resolve) => {
+    source.onended = () => resolve();
+    source.start();
+  });
+  gain.disconnect();
+  return true;
+}
 
 /**
  * A wolf howl (about 3.5 s): a lead howl that rises, holds with a slight waver and falls away,
  * a second wolf answering further off, and an echo as if across a forest at night.
  */
-export function playHowl(ctx: BaseAudioContext, volume = 0.3): Promise<void> {
+export async function playHowl(ctx: BaseAudioContext, volume = 0.3): Promise<void> {
+  if (await playRecorded(ctx, Math.min(1, volume * 2.5))) return;
+  return synthHowl(ctx, volume);
+}
+
+function synthHowl(ctx: BaseAudioContext, volume: number): Promise<void> {
   const t0 = ctx.currentTime + 0.05;
   // Master bus with a limiter, so the howl plus its echo never clips.
   const limiter = ctx.createDynamicsCompressor();

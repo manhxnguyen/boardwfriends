@@ -92,6 +92,10 @@ Không cần vẽ. Mình dùng bộ icon mã nguồn mở (Lucide/Tabler) và t�
 
 **Đợt 2 (vai mở rộng, theo bộ bài 2021):** `role-wolf-cub` (Sói con), `role-sorceress` (Phù thuỷ tà), `role-tanner` (Kẻ chán đời), `role-village-idiot` (Thằng ngốc), `role-spellcaster` (Pháp sư câm), `role-insomniac` (Kẻ mất ngủ), `role-mason` (Hội kín), `role-chupacabra`.
 
+**Đợt 4 (Ma Sói Việt):** `role-cupid` (Thần tình yêu), `role-elder` (Già làng), `role-cursed-wolf` (Sói nguyền), `role-half-wolf` (Bán sói).
+
+Prompt từng vai còn thiếu: [art-prompts.md](art-prompts.md).
+
 **Đợt 3 (Ma Sói Một Đêm):** `role-robber` (Kẻ trộm), `role-troublemaker` (Kẻ phá rối), `role-drunk` (Bợm rượu), `role-insomniac` (Kẻ mất ngủ). Các vai trùng tên thì dùng lại hình của đợt 1 và 2.
 
 ## 4. Gợi ý phong cách (chọn 1)

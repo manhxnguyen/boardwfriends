@@ -319,6 +319,7 @@ export const playVi = {
   playRetry: 'Bật lại âm thanh',
   voiceMissingTv:
     'Trình duyệt này không có giọng đọc riêng. Chọn giọng ☁️ Google trong “Giọng đọc” ở cuối trang, hoặc mở trang bằng Chrome.',
+  enableSoundHint: 'Bấm phím bất kỳ trên remote, hoặc',
 };
 
 export type PlayKey = keyof typeof playVi;
@@ -633,4 +634,5 @@ export const playEn: Record<PlayKey, string> = {
   playRetry: 'Turn sound on again',
   voiceMissingTv:
     'This browser has no voices of its own. Pick the ☁️ Google voice under “Voice” at the bottom, or open the page in Chrome.',
+  enableSoundHint: 'Press any key on the remote, or',
 };

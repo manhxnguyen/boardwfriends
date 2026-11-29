@@ -162,9 +162,39 @@
   }
 
   function enableSound() {
+    muted = false;
     narrator.enable();
     if (wakeLock.supported && !wakeLock.enabled) void wakeLock.toggle();
   }
+
+  /** Switched off on purpose: no automatic turning back on. */
+  let muted = false;
+  function mute() {
+    muted = true;
+    narrator.disable();
+  }
+
+  // Sound without the button where the browser allows it; otherwise the first key press on the
+  // TV remote (or a tap anywhere) turns it on, and also retries after a refused playback.
+  $effect(() => {
+    void narrator.tryAutoEnable().then((on) => {
+      if (on && wakeLock.supported && !wakeLock.enabled) void wakeLock.toggle();
+    });
+    const onGesture = (event: Event) => {
+      if (muted) return;
+      if (!narrator.enabled) enableSound();
+      else if (narrator.playError && event.type === 'keydown') {
+        enableSound();
+        narrator.repeat(i18n.lang);
+      }
+    };
+    addEventListener('keydown', onGesture, true);
+    addEventListener('pointerdown', onGesture, true);
+    return () => {
+      removeEventListener('keydown', onGesture, true);
+      removeEventListener('pointerdown', onGesture, true);
+    };
+  });
 
   // ---------------------------------------------------------------- view helpers
   const phaseTitle = $derived.by(() => {
@@ -225,6 +255,7 @@
     <p class="font-mono text-2xl tracking-[0.3em] text-moon">{code}</p>
     <div class="flex items-center gap-3">
       {#if !narrator.enabled}
+        <span class="hidden text-sm text-slate-300 md:inline">{t('enableSoundHint')}</span>
         <button
           type="button"
           class="rounded-full bg-moon px-5 py-2 font-bold text-night-950"
@@ -233,11 +264,7 @@
           {t('enableSound')}
         </button>
       {:else}
-        <button
-          type="button"
-          class="rounded-full bg-night-800 px-4 py-2 text-sm"
-          onclick={() => narrator.disable()}
-        >
+        <button type="button" class="rounded-full bg-night-800 px-4 py-2 text-sm" onclick={mute}>
           {narrator.speaking ? t('soundOn') : t('soundOff')}
         </button>
       {/if}

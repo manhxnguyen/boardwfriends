@@ -197,6 +197,26 @@ export class Narrator {
     }
   }
 
+  /**
+   * Tries to turn sound on without a tap. Browsers only allow it on screens the user often plays
+   * media on (or with a kiosk setting); TVs usually still need a first key press.
+   */
+  async tryAutoEnable(): Promise<boolean> {
+    if (this.enabled) return true;
+    try {
+      this.#ctx ??= new AudioContext();
+      await Promise.race([this.#ctx.resume(), new Promise((r) => setTimeout(r, 500))]);
+      if (this.#ctx.state === 'running') {
+        this.enabled = true;
+        this.playError = null;
+        return true;
+      }
+    } catch {
+      // No Web Audio, or not allowed yet.
+    }
+    return false;
+  }
+
   setSfx(on: boolean): void {
     this.sfx = on;
     save(SFX_KEY, on ? '1' : '0');
