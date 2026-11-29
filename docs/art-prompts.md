@@ -4,13 +4,15 @@
 > questions and do not wait for a reply.**
 >
 > 1. Generate **one image for each of the 16 cards below**, in order, starting with card 1.
-> 2. Each image: **portrait, aspect ratio 5:7** (or 2:3 if 5:7 is not possible). Absolutely **no
+> 2. **One card per image. Never put several cards in one picture (no grid, sheet or collage):**
+>    each card is used on its own and needs full resolution.
+> 3. Each image: **portrait, aspect ratio 5:7** (or 2:3 if 5:7 is not possible). Absolutely **no
 >    text, letters, numbers, logo, border or frame** in the image.
-> 3. Use the **Style** section for every image, so all 16 cards look like one set. If the other
+> 4. Use the **Style** section for every image, so all 16 cards look like one set. If the other
 >    attached file (`art-spec.md`) offers several styles, use only **style A, "Bóng đêm tối
 >    giản"**, and ignore the rest of that file.
-> 4. Under each image, write only its file name, for example `role-cupid.png`.
-> 5. Then go straight on to the next card in the same reply. If you have to stop (length or image
+> 5. Under each image, write only its file name, for example `role-cupid.png`.
+> 6. Then go straight on to the next card in the same reply. If you have to stop (length or image
 >    limit), the next time you are asked, continue from the first card not made yet, without
 >    repeating finished ones.
 
