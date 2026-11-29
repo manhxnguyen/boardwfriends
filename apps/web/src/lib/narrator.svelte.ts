@@ -27,7 +27,7 @@ interface QueueItem {
   /** A sound effect instead of a sentence. */
   sfx?: 'howl';
   /** Audio being fetched ahead of time, so the next sentence starts without a pause. */
-  audio?: Promise<string | null> | undefined;
+  audio?: Promise<Blob | null> | undefined;
   engine?: Engine;
 }
 
@@ -64,6 +64,11 @@ export class Narrator {
   localVoice = $state(load(LOCAL_KEY) === '1');
   /** The bridge did not answer. */
   localError = $state(false);
+  /**
+   * This device refused to play the narrator audio (e.g. TV browsers that block playback without
+   * a fresh tap). Holds the browser's error name; the screen offers to turn sound on again.
+   */
+  playError = $state<string | null>(null);
   /** Sound effects (the wolves' howl); on unless switched off on this screen. */
   sfx = $state(load(SFX_KEY) !== '0');
   #ctx: AudioContext | null = null;
@@ -173,6 +178,7 @@ export class Narrator {
 
   enable(): void {
     this.enabled = true;
+    this.playError = null;
     this.#audio ??= new Audio();
     // Unlock both audio paths inside the click handler.
     this.#audio.src = SILENT_MP3;
@@ -181,8 +187,13 @@ export class Narrator {
     try {
       this.#ctx ??= new AudioContext();
       void this.#ctx.resume();
+      // A silent buffer started inside the tap unlocks Web Audio on strict browsers (TV, iOS).
+      const unlock = this.#ctx.createBufferSource();
+      unlock.buffer = this.#ctx.createBuffer(1, 1, 22050);
+      unlock.connect(this.#ctx.destination);
+      unlock.start();
     } catch {
-      // No Web Audio: effects are skipped.
+      // No Web Audio: effects are skipped and sentences use the <audio> element.
     }
   }
 
@@ -269,7 +280,7 @@ export class Narrator {
     item.audio = engine.kind === 'browser' ? undefined : this.#fetchAudio(item, engine);
   }
 
-  async #fetchAudio({ text, lang }: QueueItem, engine: Engine): Promise<string | null> {
+  async #fetchAudio({ text, lang }: QueueItem, engine: Engine): Promise<Blob | null> {
     const params = new URLSearchParams({ room: this.#room, lang });
     if (engine.kind === 'vieneu') {
       params.set('text', text);
@@ -281,41 +292,94 @@ export class Narrator {
       const base = engine.kind === 'vieneu' ? this.#vieneuBase : '';
       const res = await fetch(`${base}/api/tts?${params}`);
       if (!res.ok) return null;
-      return URL.createObjectURL(await res.blob());
+      return await res.blob();
     } catch {
       return null;
     }
   }
 
-  /** Plays the server audio; on failure marks that engine broken so the next try falls back. */
+  /**
+   * Plays the server audio, through Web Audio first (unlocked by the "enable sound" tap, which
+   * TV browsers respect more than <audio>), then through the <audio> element.
+   * Returns false when the engine should be skipped for the next tries.
+   */
   async #playServer(item: QueueItem): Promise<boolean> {
     const engine = item.engine!;
-    const src = await item.audio;
-    const audio = (this.#audio ??= new Audio());
-    try {
-      if (!src) throw new Error('no audio');
-      if (!this.enabled) return true;
-      audio.src = src;
-      await audio.play();
-      await new Promise<void>((resolve, reject) => {
-        audio.onended = () => resolve();
-        audio.onerror = () => reject(new Error('audio error'));
-      });
-      this.missingVoice = null;
-      return true;
-    } catch {
-      // Fall back for the rest of the session (picking a voice again retries).
+    const blob = await item.audio;
+    if (!this.enabled) return true;
+    if (!blob) {
+      // The server could not make the audio: fall back (picking a voice again retries).
       if (engine.kind === 'vieneu') this.vieneuError = true;
       else this.cloudError = true;
       return false;
+    }
+    let error: unknown = null;
+    try {
+      await this.#playWebAudio(blob);
+      this.#played();
+      return true;
+    } catch (e) {
+      error = e;
+    }
+    try {
+      await this.#playElement(blob);
+      this.#played();
+      return true;
+    } catch (e) {
+      error = e;
+    }
+    // The device refused to play. Without a device voice to fall back to there is nothing else
+    // to try: say so on screen instead of going silent.
+    this.playError = error instanceof Error ? error.name || error.message : 'unknown';
+    if (!this.supported) return true;
+    if (engine.kind === 'vieneu') this.vieneuError = true;
+    else this.cloudError = true;
+    return false;
+  }
+
+  #played(): void {
+    this.missingVoice = null;
+    this.playError = null;
+  }
+
+  async #playWebAudio(blob: Blob): Promise<void> {
+    const ctx = this.#ctx;
+    if (!ctx) throw new Error('NoWebAudio');
+    if (ctx.state !== 'running') await ctx.resume();
+    if (ctx.state !== 'running') throw new Error('NotAllowedError');
+    const buffer = await ctx.decodeAudioData(await blob.arrayBuffer());
+    await new Promise<void>((resolve) => {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.onended = () => resolve();
+      source.start();
+    });
+  }
+
+  async #playElement(blob: Blob): Promise<void> {
+    const audio = (this.#audio ??= new Audio());
+    const src = URL.createObjectURL(blob);
+    try {
+      audio.src = src;
+      const ended = new Promise<void>((resolve, reject) => {
+        audio.onended = () => resolve();
+        audio.onerror = () => reject(new Error('MediaError'));
+      });
+      await audio.play();
+      await ended;
     } finally {
-      if (src) URL.revokeObjectURL(src);
+      URL.revokeObjectURL(src);
     }
   }
 
   #speakBrowser({ text: tagged, lang }: QueueItem): Promise<void> {
     const text = plainText(tagged);
-    if (!this.supported) return Promise.resolve();
+    if (!this.supported) {
+      // No device voices at all (Android TV browsers): tell the screen.
+      this.missingVoice = lang;
+      return Promise.resolve();
+    }
     const voice =
       this.voicesFor(lang).find((v) => v.voiceURI === this.voiceURI) ?? this.voicesFor(lang)[0];
     if (!voice) {

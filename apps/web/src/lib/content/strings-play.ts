@@ -314,6 +314,11 @@ export const playVi = {
     '{owner} đang mất kết nối. {host} làm chủ phòng tạm, {owner} vào lại sẽ được trả quyền.',
   endDayVote: '🌙 Kết thúc ngày, đi ngủ',
   endDayCount: '{n}/{need} người muốn kết thúc ngày',
+  playBlocked:
+    'Máy này chặn phát tiếng ({code}). Bấm nút bên cạnh để bật lại; nếu vẫn im lặng, mở trang bằng Chrome.',
+  playRetry: 'Bật lại âm thanh',
+  voiceMissingTv:
+    'Trình duyệt này không có giọng đọc riêng. Chọn giọng ☁️ Google trong “Giọng đọc” ở cuối trang, hoặc mở trang bằng Chrome.',
 };
 
 export type PlayKey = keyof typeof playVi;
@@ -623,4 +628,9 @@ export const playEn: Record<PlayKey, string> = {
     '{owner} lost the connection. {host} is the host for now; {owner} gets it back on return.',
   endDayVote: '🌙 End the day, go to sleep',
   endDayCount: '{n}/{need} want to end the day',
+  playBlocked:
+    'This device blocked the sound ({code}). Press the button to turn it on again; if it stays silent, open the page in Chrome.',
+  playRetry: 'Turn sound on again',
+  voiceMissingTv:
+    'This browser has no voices of its own. Pick the ☁️ Google voice under “Voice” at the bottom, or open the page in Chrome.',
 };

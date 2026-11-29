@@ -251,6 +251,26 @@
     </div>
   </header>
 
+  {#if narrator.enabled && narrator.playError}
+    <!-- Strict TV browsers: playback was refused; a fresh tap usually unlocks it. -->
+    <div
+      class="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-wolf/60 bg-wolf/25 px-4 py-3 text-lg"
+      role="alert"
+    >
+      <p class="flex-1">⚠️ {t('playBlocked', { code: narrator.playError })}</p>
+      <button
+        type="button"
+        class="rounded-full bg-moon px-5 py-2 font-bold text-night-950"
+        onclick={() => {
+          enableSound();
+          narrator.repeat(i18n.lang);
+        }}
+      >
+        🔊 {t('playRetry')}
+      </button>
+    </div>
+  {/if}
+
   {#if conn.status !== 'open'}
     <p class="mt-4 rounded-lg bg-wolf/80 px-4 py-2 text-center">
       {conn.status === 'connecting' ? t('statusConnecting') : t('statusReconnecting')}
@@ -536,8 +556,12 @@
     {#if narrator.missingVoice}
       <div class="w-full rounded-xl border border-wolf/60 bg-wolf/15 p-3 text-sm leading-relaxed">
         <p class="font-semibold">⚠️ {t('voiceMissingTitle')}</p>
-        <p class="mt-1">{t('voiceMissingMac')}</p>
-        <p class="mt-1">{t('voiceMissingEdge')}</p>
+        {#if narrator.supported}
+          <p class="mt-1">{t('voiceMissingMac')}</p>
+          <p class="mt-1">{t('voiceMissingEdge')}</p>
+        {:else}
+          <p class="mt-1">{t('voiceMissingTv')}</p>
+        {/if}
       </div>
     {/if}
 
