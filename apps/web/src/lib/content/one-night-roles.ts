@@ -58,7 +58,7 @@ export const ONE_NIGHT_TEXT: Record<Lang, Record<OneNightRoleId, RoleText>> = {
       name: 'Thợ săn',
       description: 'Nếu bạn bị loại, người bạn bỏ phiếu cũng bị loại theo.',
     },
-    tanner: { name: 'Thợ thuộc da', description: 'Bạn chỉ thắng nếu bị loại.' },
+    tanner: { name: 'Kẻ chán đời', description: 'Bạn chỉ thắng nếu bị loại.' },
   },
   en: {
     doppelganger: {

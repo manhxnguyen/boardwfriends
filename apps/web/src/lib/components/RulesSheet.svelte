@@ -1,14 +1,15 @@
 <script lang="ts">
   import { oneNightDef, roleDef } from '@bwf/engine';
   import {
-    CLASSIC_ROLE_IDS,
     ONE_NIGHT_ROLE_IDS,
+    UW_ROLE_IDS,
+    VIET_ROLE_IDS,
     type GameKind,
     type OneNightRoleCounts,
     type RoleCounts,
   } from '@bwf/protocol';
   import { ONE_NIGHT_ICON, ONE_NIGHT_TEXT } from '../content/one-night-roles.ts';
-  import { ROLE_ICON, ROLE_TEXT, TEAM_TEXT } from '../content/roles.ts';
+  import { ROLE_ICON, TEAM_TEXT, roleTextFor } from '../content/roles.ts';
   import {
     CLASSIC_ROLE_CITES,
     ONE_NIGHT_ROLE_CITES,
@@ -22,7 +23,7 @@
 
   /** Full-screen rules reference with citations, usable at any time during a game. */
   let {
-    game = 'classic',
+    game = 'viet',
     classicDeck = null,
     oneNightDeck = null,
     onClose,
@@ -34,7 +35,7 @@
     onClose: () => void;
   } = $props();
 
-  let tab = $state<GameKind>('classic');
+  let tab = $state<GameKind>('viet');
   let dialog: HTMLDivElement | undefined = $state();
   $effect.pre(() => {
     tab = game;
@@ -69,15 +70,15 @@
   const roles = $derived.by((): RoleRow[] => {
     const lang = i18n.lang;
     const rows: RoleRow[] =
-      tab === 'classic'
-        ? CLASSIC_ROLE_IDS.map((id) => ({
+      tab !== 'one-night'
+        ? (tab === 'viet' ? VIET_ROLE_IDS : UW_ROLE_IDS).map((id) => ({
             id,
             icon: ROLE_ICON[id],
-            name: ROLE_TEXT[lang][id].name,
+            name: roleTextFor(id, lang, tab === 'viet').name,
             team: TEAM_TEXT[lang][roleDef(id).team],
-            description: ROLE_TEXT[lang][id].description,
+            description: roleTextFor(id, lang, tab === 'viet').description,
             points: roleDef(id).points,
-            cites: CLASSIC_ROLE_CITES[id],
+            cites: tab === 'viet' ? ['VN'] : CLASSIC_ROLE_CITES[id],
             inGame: (classicDeck?.[id] ?? 0) > 0,
           }))
         : ONE_NIGHT_ROLE_IDS.map((id) => ({
@@ -133,8 +134,8 @@
       </div>
     </header>
 
-    <div class="mt-2 grid grid-cols-2 gap-1 rounded-xl bg-night-900 p-1" role="tablist">
-      {#each [['classic', 'gameClassic'], ['one-night', 'gameOneNight']] as const as [kind, label] (kind)}
+    <div class="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-night-900 p-1" role="tablist">
+      {#each [['viet', 'gameViet'], ['classic', 'gameClassic'], ['one-night', 'gameOneNight']] as const as [kind, label] (kind)}
         <button
           type="button"
           role="tab"

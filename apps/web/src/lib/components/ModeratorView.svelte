@@ -1,8 +1,9 @@
 <script lang="ts">
   import { nightScript, roleDef, type ScriptStep } from '@bwf/engine';
-  import type { Assignment, GameClock, LobbyView, RoleCounts } from '@bwf/protocol';
-  import { FENCE_COLOR, ROLE_ICON, ROLE_TEXT } from '../content/roles.ts';
-  import { SCRIPT } from '../content/script.ts';
+  import type { Assignment, ClassicRules, GameClock, LobbyView, RoleCounts } from '@bwf/protocol';
+  import { FENCE_COLOR, ROLE_ICON } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
+  import { scriptFor } from '../content/script.ts';
   import { i18n, t } from '../i18n.svelte.ts';
 
   /** Screen for the human moderator: the whole table plus the narration script. */
@@ -11,6 +12,7 @@
     round,
     lobby,
     roles,
+    rules = 'uw',
     assignments,
     firstNightKill = false,
     clock,
@@ -22,6 +24,7 @@
     round: number;
     lobby: LobbyView;
     roles: RoleCounts;
+    rules?: ClassicRules;
     assignments: Assignment[];
     firstNightKill?: boolean;
     /** Night/day counter everyone sees; the moderator moves it. */
@@ -55,9 +58,12 @@
   });
 
   const nameOf = (id: string) => lobby.players.find((p) => p.id === id)?.name ?? '?';
-  const script = $derived(SCRIPT[i18n.lang]);
-  const firstNight = $derived(nightScript(roles, 'first', firstNightKill));
-  const laterNights = $derived(nightScript(roles, 'later'));
+  const script = $derived(scriptFor(i18n.lang, rules));
+  // Ma sói Việt: wolves always hunt from night 1.
+  const firstNight = $derived(
+    nightScript(roles, 'first', rules === 'viet' || firstNightKill, rules),
+  );
+  const laterNights = $derived(nightScript(roles, 'later', false, rules));
 
   const tabs: { id: Tab; label: () => string }[] = [
     { id: 'table', label: () => t('tabTable') },
@@ -169,7 +175,7 @@
               </span>
               <span class="flex items-center gap-1.5 text-sm {hidden ? 'blur-sm' : ''}">
                 <span aria-hidden="true">{ROLE_ICON[a.role]}</span>
-                {ROLE_TEXT[i18n.lang][a.role].name}
+                {roleText(a.role).name}
               </span>
               <span class="w-5 text-center text-sm" title="seen">{a.seen ? '👁️' : '·'}</span>
               {#if isDead}<span class="text-xs text-wolf">{t('eliminated')}</span>{/if}

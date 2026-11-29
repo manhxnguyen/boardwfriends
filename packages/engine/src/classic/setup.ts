@@ -1,6 +1,8 @@
 import {
   CLASSIC_ROLE_IDS,
   DEFENSE_MINUTES_DEFAULT,
+  UW_ROLE_IDS,
+  VIET_ROLE_IDS,
   type ClassicRoleId,
   type RoleCounts,
   type SetupView,
@@ -10,13 +12,20 @@ import { roleDef } from './roles.ts';
 /** Game settings chosen by the host. */
 export type Setup = SetupView;
 
-/** The part of the settings that decides who gets a Classic card. */
-export type DeckSetup = Pick<Setup, 'roles' | 'moderatorId'>;
+/**
+ * The part of the settings that decides who gets a Classic-engine card. `roles` is the deck
+ * actually dealt (see `deckRoles`); `game` picks which roles are allowed (default: UW).
+ */
+export type DeckSetup = Pick<Setup, 'roles' | 'moderatorId'> & { game?: Setup['game'] };
 
+/** New rooms start on Ma sói Việt with the app as narrator and an automatic deck. */
 export const EMPTY_SETUP: Setup = {
-  game: 'classic',
+  game: 'viet',
   mode: 'auto',
   roles: {},
+  vietRoles: {},
+  autoRoles: true,
+  quickVote: true,
   oneNightRoles: {},
   moderatorId: null,
   publicRoles: true,
@@ -36,6 +45,8 @@ export type SetupIssue =
   | { level: 'error'; code: 'too_many'; role: ClassicRoleId; max: number }
   | { level: 'error'; code: 'moderator_missing' }
   | { level: 'error'; code: 'too_few_players'; min: number }
+  | { level: 'error'; code: 'not_in_game'; role: ClassicRoleId }
+  | { level: 'error'; code: 'too_many_wolves' }
   | { level: 'warning'; code: 'lone_mason' }
   | { level: 'warning'; code: 'unbalanced'; points: number };
 
@@ -75,6 +86,17 @@ export function validateSetup(setup: DeckSetup, playerIds: readonly string[]): S
   );
   if (!wolves.some((id) => (setup.roles[id] ?? 0) > 0)) {
     issues.push({ level: 'error', code: 'no_wolves' });
+  }
+  const allowed = setup.game === 'viet' ? VIET_ROLE_IDS : UW_ROLE_IDS;
+  for (const id of CLASSIC_ROLE_IDS) {
+    if ((setup.roles[id] ?? 0) > 0 && !allowed.includes(id)) {
+      issues.push({ level: 'error', code: 'not_in_game', role: id });
+    }
+  }
+  // VIET-SETUP-01: fewer wolves than half the players.
+  const wolfCards = wolves.reduce((n, id) => n + (setup.roles[id] ?? 0), 0);
+  if (setup.game === 'viet' && wolfCards > 0 && wolfCards * 2 >= seats) {
+    issues.push({ level: 'error', code: 'too_many_wolves' });
   }
   for (const id of CLASSIC_ROLE_IDS) {
     const { max } = roleDef(id);
@@ -152,6 +174,34 @@ const SUGGESTED: Record<number, Pick<Preset, 'id' | 'roles'>[]> = {
     },
   ],
 };
+
+/**
+ * VIET-SETUP-02, automatic Ma sói Việt deck: always a Seer and a Bodyguard; wolves by player
+ * count (1 up to 6 players, 2 for 7–9, 3 for 10–13, 4 for 14–16, 5 from 17); a Witch from 6
+ * players, a Hunter from 8, the Tanner from 9, the Mute Mage from 12; the rest Villagers.
+ */
+export function vietDeck(seats: number): RoleCounts {
+  if (seats < MIN_SEATS) return {};
+  const wolves = seats >= 17 ? 5 : seats >= 14 ? 4 : seats >= 10 ? 3 : seats >= 7 ? 2 : 1;
+  const roles: RoleCounts = { werewolf: wolves, seer: 1 };
+  if (seats >= 4) roles.bodyguard = 1;
+  if (seats >= 6) roles.witch = 1;
+  if (seats >= 8) roles.hunter = 1;
+  if (seats >= 9) roles.tanner = 1;
+  if (seats >= 12) roles.spellcaster = 1;
+  const villagers = seats - cardCount(roles);
+  if (villagers > 0) roles.villager = villagers;
+  return roles;
+}
+
+/** The deck that will be dealt for these settings and this many card holders. */
+export function deckRoles(
+  setup: Pick<Setup, 'game' | 'roles' | 'vietRoles' | 'autoRoles'>,
+  seats: number,
+): RoleCounts {
+  if (setup.game !== 'viet') return setup.roles;
+  return setup.autoRoles ? vietDeck(seats) : (setup.vietRoles ?? {});
+}
 
 export function presetsFor(seats: number): Preset[] {
   const basic = basicPreset(seats);

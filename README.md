@@ -17,10 +17,11 @@ mặc định tiếng Việt, đổi được sang tiếng Anh.
 
 ### Chế độ chơi
 
-| Chế độ                                                        | Số người | Ai dẫn truyện                                                                    |
-| ------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| **Ma Sói cổ điển** (luật Ultimate Werewolf, 13 vai)           | 3–20     | App (màn hình dẫn truyện) **hoặc** một người dẫn (app chia bài và hiện kịch bản) |
-| **Ma Sói một đêm** (luật One Night Ultimate Werewolf, 11 vai) | 3–10     | App                                                                              |
+| Chế độ                                                                     | Số người | Ai dẫn truyện                                                                    |
+| -------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------- |
+| **Ma Sói Việt** (mặc định; luật Việt, 12 vai, tự chia vai, bỏ phiếu nhanh) | 3–20     | App **hoặc** một người dẫn                                                       |
+| **Ma Sói cổ điển** (luật Ultimate Werewolf, 13 vai)                        | 3–20     | App (màn hình dẫn truyện) **hoặc** một người dẫn (app chia bài và hiện kịch bản) |
+| **Ma Sói một đêm** (luật One Night Ultimate Werewolf, 11 vai)              | 3–10     | App                                                                              |
 
 Luật kèm trích dẫn và các điểm app tự quyết định: [docs/rules](docs/rules).
 
@@ -175,10 +176,11 @@ clock and the QR code). The interface is Vietnamese by default and can be switch
 
 ### Game modes
 
-| Mode                                                                 | Players | Who moderates                                                                  |
-| -------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
-| **Classic Werewolf** (Ultimate Werewolf rules, 13 roles)             | 3–20    | The app (narrator screen) **or** a person (the app deals and shows the script) |
-| **One Night Werewolf** (One Night Ultimate Werewolf rules, 11 roles) | 3–10    | The app                                                                        |
+| Mode                                                                              | Players | Who moderates                                                                  |
+| --------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------ |
+| **Ma Sói Việt** (default; Vietnamese rules, 12 roles, automatic deck, quick vote) | 3–20    | The app **or** a person                                                        |
+| **Classic Werewolf** (Ultimate Werewolf rules, 13 roles)                          | 3–20    | The app (narrator screen) **or** a person (the app deals and shows the script) |
+| **One Night Werewolf** (One Night Ultimate Werewolf rules, 11 roles)              | 3–10    | The app                                                                        |
 
 Rules with citations and the app's own decisions: [docs/rules](docs/rules).
 

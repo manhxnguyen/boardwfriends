@@ -13,7 +13,7 @@ import {
 
 const T0 = 1_000_000;
 /** M1 tests run the manual (human moderator) mode. */
-const MANUAL = { ...EMPTY_SETUP, mode: 'manual' as const };
+const MANUAL = { ...EMPTY_SETUP, game: 'classic' as const, mode: 'manual' as const };
 const DECK_8: Setup['roles'] = { werewolf: 2, seer: 1, bodyguard: 1, villager: 4 };
 
 function makeCtx(seed = 1): RoomContext {

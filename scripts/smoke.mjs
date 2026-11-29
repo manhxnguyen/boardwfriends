@@ -11,12 +11,15 @@ import assert from 'node:assert/strict';
 
 const BASE = (process.argv[2] ?? 'http://localhost:5173').replace(/\/$/, '');
 const WS_BASE = BASE.replace(/^http/, 'ws');
-const PROTOCOL_VERSION = 9;
+const PROTOCOL_VERSION = 10;
 const SETUP = {
   t: 'setup',
   game: 'classic',
   mode: 'manual',
   roles: {},
+  vietRoles: {},
+  autoRoles: true,
+  quickVote: true,
   oneNightRoles: {},
   moderatorId: null,
   publicRoles: true,
@@ -375,6 +378,28 @@ await check('M2: auto Classic deals to everyone; the display sees only public in
   phones[0].send({ t: 'pause', paused: true });
   await tv.state((r) => playing(r)?.paused === true, 'paused');
   for (const c of [...phones, tv]) c.close();
+});
+
+await check('Ma sói Việt is the default and deals an automatic deck', async () => {
+  const { phones } = await freshRoom(['A', 'B', 'C', 'D', 'E']);
+  const lobby = await phones[0].state((r) => r.game.phase === 'setup', 'setup view');
+  assert.equal(lobby.game.setup.game, 'viet');
+  assert.equal(lobby.game.setup.mode, 'auto');
+  assert.equal(lobby.game.setup.autoRoles, true);
+  phones[0].send({ t: 'deal' });
+  const roles = [];
+  for (const phone of phones) {
+    const view = await phone.state((r) => playing(r), 'playing view');
+    assert.equal(view.game.play.rules, 'viet');
+    assert.equal(view.game.play.quickVote, true);
+    roles.push(view.game.play.you.role);
+  }
+  // 5 players: 1 wolf, Seer, Bodyguard, 2 Villagers.
+  assert.deepEqual(roles.sort(), ['bodyguard', 'seer', 'villager', 'villager', 'werewolf']);
+  phones[0].send({ t: 'start' });
+  const night = await phones[1].state((r) => playing(r)?.phase.kind === 'night', 'night 1');
+  assert.equal(night.game.play.phase.call, 'bodyguard');
+  for (const c of phones) c.close();
 });
 
 await check('M3: One Night deals players + 3 center cards and runs the night', async () => {

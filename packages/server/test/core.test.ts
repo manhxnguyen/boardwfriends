@@ -89,6 +89,7 @@ async function setup() {
 
 const AUTO_DECK = {
   ...EMPTY_SETUP,
+  game: 'classic' as const,
   mode: 'auto' as const,
   roles: { werewolf: 1, seer: 1, villager: 2 },
 };

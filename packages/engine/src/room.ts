@@ -16,7 +16,14 @@ import {
   type ClassicAction,
   type ClassicGame,
 } from './classic/game.ts';
-import { buildDeck, canDeal, EMPTY_SETUP, validateSetup, type Setup } from './classic/setup.ts';
+import {
+  buildDeck,
+  canDeal,
+  deckRoles,
+  EMPTY_SETUP,
+  validateSetup,
+  type Setup,
+} from './classic/setup.ts';
 import {
   applyLobby,
   createLobby,
@@ -95,6 +102,8 @@ export type PlayAction =
   | { type: 'nominate'; by: string; target: string }
   | { type: 'second'; by: string }
   | { type: 'vote'; playerId: string; choice: 'keep' | 'eliminate' }
+  | { type: 'ballot'; playerId: string; target: string | null }
+  | { type: 'ready'; playerId: string }
   | { type: 'accuse'; playerId: string; target: string }
   | { type: 'pause'; by: string; paused: boolean }
   | { type: 'skip'; by: string }
@@ -162,6 +171,8 @@ export function applyRoom(state: RoomState, action: RoomAction, ctx: RoomContext
     case 'nominate':
     case 'second':
     case 'vote':
+    case 'ballot':
+    case 'ready':
     case 'accuse':
       return play(state, action, ctx);
     case 'voice':
@@ -313,7 +324,14 @@ function gameView(state: RoomState, viewer: string | null, now: number): GameVie
 }
 
 function copySetup(setup: Setup): SetupView {
-  return { ...setup, roles: { ...setup.roles }, oneNightRoles: { ...setup.oneNightRoles } };
+  return {
+    ...EMPTY_SETUP,
+    ...setup,
+    // Rooms saved before Ma sói Việt keep their game; missing fields take the defaults.
+    roles: { ...setup.roles },
+    vietRoles: { ...(setup.vietRoles ?? {}) },
+    oneNightRoles: { ...setup.oneNightRoles },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -351,6 +369,7 @@ function setup(state: RoomState, by: string, next: Setup, ctx: RoomContext): Roo
   const clean: Setup = {
     ...next,
     roles: positive(next.roles),
+    vietRoles: positive(next.vietRoles),
     oneNightRoles: positive(next.oneNightRoles),
   };
   return {
@@ -387,11 +406,12 @@ function deal(state: RoomState, by: string, ctx: RoomContext): RoomResult {
   }
 
   const moderatorId = setup.mode === 'manual' ? setup.moderatorId : null;
-  if (!canDeal(validateSetup({ roles: setup.roles, moderatorId }, playerIds))) {
+  const seats = playerIds.filter((id) => id !== moderatorId);
+  const roles = deckRoles(setup, seats.length);
+  if (!canDeal(validateSetup({ roles, moderatorId, game: setup.game }, playerIds))) {
     return { ok: false, error: 'invalid_setup' };
   }
-  const seats = playerIds.filter((id) => id !== moderatorId);
-  const deck = shuffle(buildDeck(setup.roles), ctx.random);
+  const deck = shuffle(buildDeck(roles), ctx.random);
   const assignments = Object.fromEntries(seats.map((id, i) => [id, deck[i]!]));
 
   if (setup.mode === 'manual') {
@@ -407,7 +427,9 @@ function deal(state: RoomState, by: string, ctx: RoomContext): RoomResult {
   const game = startClassic({
     seats,
     roles: assignments,
-    deck: setup.roles,
+    deck: roles,
+    rules: setup.game === 'viet' ? 'viet' : 'uw',
+    quickVote: setup.quickVote !== false,
     reveal: setup.reveal,
     dayMinutes: setup.dayMinutes,
     // Rooms saved before this option existed keep the official quiet first night.
@@ -474,6 +496,10 @@ function toClassic(action: PlayAction): ClassicAction | null {
       return { type: 'second', by: action.by };
     case 'vote':
       return { type: 'vote', playerId: action.playerId, choice: action.choice };
+    case 'ballot':
+      return { type: 'ballot', playerId: action.playerId, target: action.target };
+    case 'ready':
+      return { type: 'ready', playerId: action.playerId };
     case 'accuse':
       return null;
     case 'voice':
@@ -514,6 +540,8 @@ function toOneNight(action: PlayAction): OneNightAction | null {
     case 'nominate':
     case 'second':
     case 'vote':
+    case 'ballot':
+    case 'ready':
       return null;
     case 'voice':
       switch (action.cmd) {

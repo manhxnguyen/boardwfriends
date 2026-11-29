@@ -90,7 +90,7 @@ Không cần vẽ. Mình dùng bộ icon mã nguồn mở (Lucide/Tabler) và t�
 | `bg-night.png`, `bg-day.png`, `win-village.png`, `win-wolves.png` | Màn quản trò | Xem mục 2.3                                             |
 | `app-icon.png`                                                    | Icon         | Ví dụ đầu sói và mặt trăng                              |
 
-**Đợt 2 (vai mở rộng, theo bộ bài 2021):** `role-wolf-cub` (Sói con), `role-sorceress` (Phù thuỷ tà), `role-tanner` (Thợ thuộc da), `role-village-idiot` (Thằng ngốc), `role-spellcaster` (Thầy phép), `role-insomniac` (Kẻ mất ngủ), `role-mason` (Hội kín), `role-chupacabra`.
+**Đợt 2 (vai mở rộng, theo bộ bài 2021):** `role-wolf-cub` (Sói con), `role-sorceress` (Phù thuỷ tà), `role-tanner` (Kẻ chán đời), `role-village-idiot` (Thằng ngốc), `role-spellcaster` (Pháp sư câm), `role-insomniac` (Kẻ mất ngủ), `role-mason` (Hội kín), `role-chupacabra`.
 
 **Đợt 3 (Ma Sói Một Đêm):** `role-robber` (Kẻ trộm), `role-troublemaker` (Kẻ phá rối), `role-drunk` (Bợm rượu), `role-insomniac` (Kẻ mất ngủ). Các vai trùng tên thì dùng lại hình của đợt 1 và 2.
 

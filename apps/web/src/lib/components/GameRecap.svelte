@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ClassicRoleId, TimelineEvent } from '@bwf/protocol';
-  import { ROLE_TEXT } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t, type MessageKey } from '../i18n.svelte.ts';
 
   /**
@@ -22,7 +22,7 @@
   /** "An (Sói)". */
   const who = (id: string) => {
     const role = roles[id];
-    return role ? `${names(id)} (${ROLE_TEXT[i18n.lang][role].name})` : names(id);
+    return role ? `${names(id)} (${roleText(role).name})` : names(id);
   };
   const list = (ids: string[]) => ids.map(names).join(', ') || '—';
 
@@ -32,6 +32,21 @@
     witch: 'causeWitch',
     vote: 'causeVote',
     hunter: 'causeHunter',
+    heartbreak: 'causeHeartbreak',
+  };
+
+  /** "An ← Bình, Chi · Bỏ qua ← Dũng". */
+  const ballotText = (votes: Record<string, string | null>) => {
+    const groups = new Map<string | null, string[]>();
+    for (const [voter, target] of Object.entries(votes)) {
+      groups.set(target, [...(groups.get(target) ?? []), voter]);
+    }
+    return (
+      [...groups.entries()]
+        .sort((a, b) => (a[0] === null ? 1 : b[0] === null ? -1 : b[1].length - a[1].length))
+        .map(([target, by]) => `${target ? names(target) : t('ballotSkips')} ← ${list(by)}`)
+        .join(' · ') || '—'
+    );
   };
 
   interface Section {
@@ -84,9 +99,32 @@
         case 'saved':
           add(
             '✨',
-            t(e.by === 'bodyguard' ? 'recapSavedBodyguard' : 'recapSavedWitch', {
-              name: who(e.target),
-            }),
+            t(
+              e.by === 'bodyguard'
+                ? 'recapSavedBodyguard'
+                : e.by === 'elder'
+                  ? 'recapSavedElder'
+                  : 'recapSavedWitch',
+              { name: who(e.target) },
+            ),
+          );
+          break;
+        case 'lovers':
+          add('💘', t('recapLovers', { names: e.ids.map(who).join(' & ') }));
+          break;
+        case 'turned':
+          add(
+            '🌑',
+            t(e.by === 'curse' ? 'recapTurnedCurse' : 'recapTurnedHalf', { name: who(e.target) }),
+            true,
+          );
+          break;
+        case 'ballot':
+          add(
+            '🗳️',
+            e.target
+              ? t('recapBallotOut', { name: who(e.target), votes: ballotText(e.votes) })
+              : t('recapBallotNone', { votes: ballotText(e.votes) }),
           );
           break;
         case 'death':

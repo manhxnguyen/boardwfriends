@@ -340,6 +340,10 @@ function toAction(playerId: string, m: Exclude<ClientMessage, { t: 'hello' }>): 
       return { type: 'vote', playerId, choice: m.choice };
     case 'accuse':
       return { type: 'accuse', playerId, target: m.target };
+    case 'ballot':
+      return { type: 'ballot', playerId, target: m.target };
+    case 'ready':
+      return { type: 'ready', playerId };
     case 'voice':
       return null; // Only narrator displays may send voice commands.
     case 'clock':

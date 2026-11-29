@@ -8,7 +8,7 @@ import {
 } from '@bwf/protocol';
 import type { Lang } from '../i18n.svelte.ts';
 import { ONE_NIGHT_TEXT } from './one-night-roles.ts';
-import { ROLE_TEXT, TEAM_TEXT } from './roles.ts';
+import { TEAM_TEXT, baseRoleText } from './roles.ts';
 
 /**
  * What the narrator says for each cue (spoken by the MacBook, shown as captions on phones).
@@ -25,6 +25,14 @@ interface CallLines {
 
 const CLASSIC_CALLS: Record<Lang, Record<string, CallLines>> = {
   vi: {
+    cupid: {
+      open: 'Thần tình yêu, hãy chọn hai người để se duyên.',
+      close: 'Thần tình yêu, xong.',
+    },
+    curse: {
+      open: 'Sói nguyền, bạn có muốn nguyền nạn nhân đêm nay thành Sói không?',
+      close: 'Sói nguyền, xong.',
+    },
     bodyguard: { open: 'Bảo vệ, hãy chọn một người để bảo vệ đêm nay.', close: 'Bảo vệ, xong.' },
     wolves: { open: 'Bầy Sói, hãy thống nhất chọn một nạn nhân.', close: 'Bầy Sói, xong.' },
     mason: { open: 'Hội kín, hãy nhận mặt nhau.', close: 'Hội kín, xong.' },
@@ -32,12 +40,17 @@ const CLASSIC_CALLS: Record<Lang, Record<string, CallLines>> = {
     seer: { open: 'Tiên tri, hãy chọn một người để soi.', close: 'Tiên tri, xong.' },
     sorceress: { open: 'Phù thuỷ tà, hãy tìm Tiên tri.', close: 'Phù thuỷ tà, xong.' },
     spellcaster: {
-      open: 'Thầy phép, hãy chọn một người phải im lặng ngày mai.',
-      close: 'Thầy phép, xong.',
+      open: 'Pháp sư câm, hãy chọn một người phải im lặng ngày mai.',
+      close: 'Pháp sư câm, xong.',
     },
     insomniac: { open: 'Kẻ mất ngủ, hãy xem ai đã thức đêm nay.', close: 'Kẻ mất ngủ, xong.' },
   },
   en: {
+    cupid: { open: 'Cupid, choose two players to fall in love.', close: 'Cupid, done.' },
+    curse: {
+      open: 'Cursed Wolf, do you want to turn tonight’s victim into a werewolf?',
+      close: 'Cursed Wolf, done.',
+    },
     bodyguard: { open: 'Bodyguard, choose someone to protect tonight.', close: 'Bodyguard, done.' },
     wolves: { open: 'Wolves, agree on a victim.', close: 'Wolves, done.' },
     mason: { open: 'Masons, find each other.', close: 'Masons, done.' },
@@ -126,6 +139,13 @@ const T = {
     silenced: (name: string) => `${name} bị yểm bùa, phải im lặng suốt hôm nay.`,
     day: (n: number, m: number) =>
       `Ngày thứ ${n}. Cả làng có ${m} phút để thảo luận. Muốn đề cử ai, hãy bấm trên điện thoại.`,
+    dayQuick: (n: number, m: number) =>
+      `Ngày thứ ${n}. Cả làng có ${m} phút để thảo luận, rồi bỏ phiếu treo cổ.`,
+    ballot: 'Bỏ phiếu! Mỗi người chọn một người để treo cổ, hoặc bấm Bỏ qua.',
+    ballotHanged: (name: string, v: number) => `${name} nhận nhiều phiếu nhất: ${v} phiếu.`,
+    ballotNone: 'Không đủ phiếu. Hôm nay không ai bị treo cổ.',
+    hanged: (name: string) => `${name} bị treo cổ.`,
+    heartbreak: (name: string) => `${name} chết theo người yêu.`,
     warning: (s: number) => `Còn ${s} giây!`,
     nominated: (by: string | null, nominee: string) =>
       `${by ?? 'Có người'} đề cử ${nominee}. Có ai ủng hộ không?`,
@@ -147,7 +167,8 @@ const T = {
     win: {
       village: 'Phe Làng chiến thắng!',
       wolf: 'Phe Sói chiến thắng!',
-      tanner: 'Thợ thuộc da chiến thắng!',
+      tanner: 'Kẻ chán đời chiến thắng!',
+      lovers: 'Đôi tình nhân chiến thắng!',
     },
     noWinner: 'Không ai chiến thắng.',
     onDay: (m: number) => `Trời sáng. Các bạn có ${m} phút để tìm ra Sói.`,
@@ -165,6 +186,13 @@ const T = {
     silenced: (name: string) => `${name} has been silenced and must stay quiet today.`,
     day: (n: number, m: number) =>
       `Day ${n}. The village has ${m} minutes to talk. To nominate someone, use your phone.`,
+    dayQuick: (n: number, m: number) =>
+      `Day ${n}. The village has ${m} minutes to talk, then votes on whom to hang.`,
+    ballot: 'Vote! Everyone, pick a player to hang, or skip.',
+    ballotHanged: (name: string, v: number) => `${name} has the most votes: ${v}.`,
+    ballotNone: 'Not enough votes. Nobody is hanged today.',
+    hanged: (name: string) => `${name} is voted out.`,
+    heartbreak: (name: string) => `${name} dies of a broken heart.`,
     warning: (s: number) => `${s} seconds left!`,
     nominated: (by: string | null, nominee: string) =>
       `${by ?? 'Someone'} nominates ${nominee}. Does anyone second?`,
@@ -183,7 +211,12 @@ const T = {
     dayEnd: 'Time is up. The village goes to sleep.',
     paused: 'Paused.',
     resumed: 'Resuming.',
-    win: { village: 'The village wins!', wolf: 'The wolves win!', tanner: 'The Tanner wins!' },
+    win: {
+      village: 'The village wins!',
+      wolf: 'The wolves win!',
+      tanner: 'The Tanner wins!',
+      lovers: 'The lovers win!',
+    },
     noWinner: 'Nobody wins.',
     onDay: (m: number) => `Morning comes. You have ${m} minutes to find the werewolves.`,
     onVote: 'Time is up! Everyone, point at the player you think is a werewolf.',
@@ -209,7 +242,7 @@ export function durationEn(s: number): string {
 
 function reveal(lang: Lang, d: Death, names: Names): string {
   const t = T[lang];
-  if (d.role) return ' ' + t.isRole(names(d.playerId), ROLE_TEXT[lang][d.role].name);
+  if (d.role) return ' ' + t.isRole(names(d.playerId), baseRoleText(d.role, lang).name);
   if (d.team) return ' ' + t.isTeam(names(d.playerId), TEAM_TEXT[lang][d.team as Team]);
   return '';
 }
@@ -235,6 +268,7 @@ function emotion(cue: Cue): (typeof EMOTION_TAGS)[number] | null {
   switch (cue.k) {
     case 'game-start':
     case 'voting':
+    case 'ballot':
     case 'on-vote':
       return '[hắng giọng]';
     case 'dawn':
@@ -242,6 +276,8 @@ function emotion(cue: Cue): (typeof EMOTION_TAGS)[number] | null {
       return cue.deaths.length ? '[thở dài]' : null;
     case 'eliminated':
       return '[thở dài]';
+    case 'ballot-result':
+      return cue.target ? '[thở dài]' : null;
     case 'game-over':
       return cue.winners.length ? '[cười]' : '[thở dài]';
     default:
@@ -270,15 +306,19 @@ export function cueText(cue: Cue, lang: Lang, names: Names, oneNight: boolean): 
     case 'call-close':
       return callLines(lang, cue.call, oneNight)?.close ?? null;
     case 'dawn': {
-      let text = cue.deaths.length
-        ? t.dawn(cue.deaths.map((d) => names(d.playerId)).join(t.and)) +
-          cue.deaths.map((d) => reveal(lang, d, names)).join('')
+      // A lover who died of grief is announced on their own line.
+      const night = cue.deaths.filter((d) => d.cause !== 'heartbreak');
+      const grief = cue.deaths.filter((d) => d.cause === 'heartbreak');
+      let text = night.length
+        ? t.dawn(night.map((d) => names(d.playerId)).join(t.and)) +
+          night.map((d) => reveal(lang, d, names)).join('')
         : t.dawnNone;
+      for (const d of grief) text += ' ' + t.heartbreak(names(d.playerId)) + reveal(lang, d, names);
       if (cue.silenced) text += ' ' + t.silenced(names(cue.silenced));
       return text;
     }
     case 'day':
-      return t.day(cue.n, cue.minutes);
+      return cue.quick ? t.dayQuick(cue.n, cue.minutes) : t.day(cue.n, cue.minutes);
     case 'time-warning':
       return t.warning(cue.seconds);
     case 'nominated':
@@ -291,8 +331,20 @@ export function cueText(cue: Cue, lang: Lang, names: Names, oneNight: boolean): 
       return t.voting(names(cue.nominee));
     case 'vote-result':
       return t.voteResult(cue.eliminate, cue.keep, cue.eliminated ? null : names(cue.nominee));
-    case 'eliminated':
-      return t.eliminated(names(cue.death.playerId)) + reveal(lang, cue.death, names);
+    case 'eliminated': {
+      const name = names(cue.death.playerId);
+      const line =
+        cue.death.cause === 'heartbreak'
+          ? t.heartbreak(name)
+          : cue.death.cause === 'vote'
+            ? t.hanged(name)
+            : t.eliminated(name);
+      return line + reveal(lang, cue.death, names);
+    }
+    case 'ballot':
+      return t.ballot;
+    case 'ballot-result':
+      return cue.target ? t.ballotHanged(names(cue.target), cue.votes) : t.ballotNone;
     case 'hunter':
       return t.hunter(names(cue.hunter));
     case 'day-end':
@@ -321,7 +373,8 @@ export function callTitle(call: string, lang: Lang, oneNight: boolean): string {
     return ONE_NIGHT_TEXT[lang][call as keyof (typeof ONE_NIGHT_TEXT)['vi']]?.name ?? call;
   }
   if (call === 'wolves') return lang === 'vi' ? 'Bầy Sói' : 'Wolves';
+  if (call === 'curse') return baseRoleText('cursed-wolf', lang).name;
   return (CLASSIC_ROLE_IDS as readonly string[]).includes(call)
-    ? ROLE_TEXT[lang][call as ClassicRoleId].name
+    ? baseRoleText(call as ClassicRoleId, lang).name
     : call;
 }

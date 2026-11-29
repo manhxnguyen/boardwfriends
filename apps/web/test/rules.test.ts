@@ -34,7 +34,7 @@ describe('rules reference', () => {
   });
 
   it('every role cites a source of its own game', () => {
-    const classic = new Set(SOURCES.vi.classic.map((s) => s.id));
+    const classic = new Set([...SOURCES.vi.classic, ...SOURCES.vi.viet].map((s) => s.id));
     const oneNight = new Set(SOURCES.vi['one-night'].map((s) => s.id));
     for (const cites of Object.values(CLASSIC_ROLE_CITES)) {
       for (const c of cites) expect(classic).toContain(c.split(':')[0]);

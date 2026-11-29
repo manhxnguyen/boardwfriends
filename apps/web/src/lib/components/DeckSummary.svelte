@@ -1,7 +1,8 @@
 <script lang="ts">
   import { totalPoints } from '@bwf/engine';
   import { CLASSIC_ROLE_IDS, type RoleCounts } from '@bwf/protocol';
-  import { ROLE_ICON, ROLE_TEXT } from '../content/roles.ts';
+  import { ROLE_ICON } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t } from '../i18n.svelte.ts';
 
   /** Read-only list of the roles in the deck. */
@@ -20,7 +21,7 @@
     {#each entries as id (id)}
       <li class="flex items-center gap-1.5 rounded-full bg-night-800 px-3 py-1.5 text-sm">
         <span aria-hidden="true">{ROLE_ICON[id]}</span>
-        {ROLE_TEXT[i18n.lang][id].name}
+        {roleText(id).name}
         {#if (roles[id] ?? 0) > 1}<span class="font-mono text-moon">×{roles[id]}</span>{/if}
       </li>
     {/each}

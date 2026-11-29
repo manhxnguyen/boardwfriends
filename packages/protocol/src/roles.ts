@@ -20,8 +20,32 @@ export const CLASSIC_ROLE_IDS = [
   'spellcaster',
   'insomniac',
   'mason',
+  // Ma sói Việt only (docs/rules/viet.md).
+  'cupid',
+  'elder',
+  'cursed-wolf',
+  'half-wolf',
 ] as const;
 export type ClassicRoleId = (typeof CLASSIC_ROLE_IDS)[number];
+
+/** Roles of the Ultimate Werewolf deck (game 'classic'). */
+export const UW_ROLE_IDS: readonly ClassicRoleId[] = CLASSIC_ROLE_IDS.slice(0, 13);
+
+/** Roles of Ma sói Việt (game 'viet'), in deck-builder order. */
+export const VIET_ROLE_IDS: readonly ClassicRoleId[] = [
+  'villager',
+  'werewolf',
+  'cursed-wolf',
+  'seer',
+  'bodyguard',
+  'witch',
+  'hunter',
+  'elder',
+  'cupid',
+  'half-wolf',
+  'spellcaster',
+  'tanner',
+];
 
 /** One Night mode (One Night Ultimate Werewolf base set; docs/rules/one-night.md). */
 export const ONE_NIGHT_ROLE_IDS = [
@@ -50,7 +74,10 @@ export type OneNightRoleCounts = Partial<Record<OneNightRoleId, number>>;
 
 export type Team = 'village' | 'wolf' | 'independent';
 
-export type GameKind = 'classic' | 'one-night';
+/** 'viet' = Ma sói Việt: the Classic engine with Vietnamese house rules (docs/rules/viet.md). */
+export type GameKind = 'viet' | 'classic' | 'one-night';
+/** Which rule set an app-moderated Classic-engine game follows. */
+export type ClassicRules = 'uw' | 'viet';
 /** manual = a human moderator runs the game (M1); auto = the app narrates and resolves (M2+). */
 export type PlayMode = 'manual' | 'auto';
 /** What the village learns about an eliminated player (UW variants, docs/rules/classic.md §5). */

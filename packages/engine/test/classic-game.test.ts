@@ -20,6 +20,7 @@ const FAST: ClassicTimings = {
   defenseMs: 1_000,
   voteMs: 1_000,
   hunterMs: 1_000,
+  ballotMs: 1_000,
   dawnMs: 1_000,
   duskMs: 1_000,
   warningMs: 10_000,

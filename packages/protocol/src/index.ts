@@ -6,7 +6,7 @@ export * from './roles.ts';
 export * from './views.ts';
 
 /** Bump whenever a message shape changes incompatibly. Clients on another version are rejected. */
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 
 /** Room codes avoid look-alike characters (I/O/0/1) so they are easy to read aloud and type. */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -74,9 +74,12 @@ export const SeatsMessage = v.object({
 /** Host edits the game settings. Sent on every change; the deck may be incomplete while editing. */
 export const SetupMessage = v.object({
   t: v.literal('setup'),
-  game: v.picklist(['classic', 'one-night']),
+  game: v.picklist(['viet', 'classic', 'one-night']),
   mode: v.picklist(['manual', 'auto']),
   roles: v.record(v.picklist(CLASSIC_ROLE_IDS), CardCount),
+  vietRoles: v.record(v.picklist(CLASSIC_ROLE_IDS), CardCount),
+  autoRoles: v.boolean(),
+  quickVote: v.boolean(),
   oneNightRoles: v.record(v.picklist(ONE_NIGHT_ROLE_IDS), CardCount),
   moderatorId: v.nullable(PlayerId),
   publicRoles: v.boolean(),
@@ -129,6 +132,10 @@ export const VoteMessage = v.object({
   t: v.literal('vote'),
   choice: v.picklist(['keep', 'eliminate']),
 });
+/** Quick vote (Ma sói Việt): pick a player to hang, or null to skip. */
+export const BallotMessage = v.object({ t: v.literal('ballot'), target: v.nullable(PlayerId) });
+/** Quick vote: "vote now" during the discussion (more than half → the vote starts early). */
+export const ReadyMessage = v.object({ t: v.literal('ready') });
 /** One Night: point at a player in the final vote. */
 export const AccuseMessage = v.object({ t: v.literal('accuse'), target: PlayerId });
 
@@ -174,6 +181,8 @@ export const ClientMessage = v.variant('t', [
   SecondMessage,
   VoteMessage,
   AccuseMessage,
+  BallotMessage,
+  ReadyMessage,
   VoiceMessage,
   ClockMessage,
   MarkDeadMessage,

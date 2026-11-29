@@ -1,6 +1,7 @@
 import type {
   ClassicPhaseView,
   ClassicRoleId,
+  ClassicRules,
   ClassicView,
   Cue,
   CueEntry,
@@ -11,17 +12,22 @@ import type {
   Prompt,
   RevealMode,
   RoleCounts,
+  Team,
   TimelineEvent,
   VoteRecord,
   Winner,
 } from '@bwf/protocol';
 import { clone } from '../clone.ts';
-import { roleDef } from './roles.ts';
+import { PACK_ROLES, roleDef } from './roles.ts';
 import { nightScript, type NightCall } from './script.ts';
 
 /**
  * Classic mode with the app as moderator (M2). Rules: docs/rules/classic.md. Where the rulebook
  * relies on a human moderator's judgement, the choice made here is tagged [AD] (app decision).
+ *
+ * The same engine runs Ma sói Việt (`rules: 'viet'`, docs/rules/viet.md): the night is still
+ * called role by role, with Vietnamese house rules for the Witch, Bodyguard, Mute Mage, Tanner,
+ * Hunter, the extra roles (Cupid, Elder, Cursed Wolf, Half-wolf) and an optional quick vote.
  *
  * The reducer is pure: it deep-copies the state, mutates the copy and returns it.
  */
@@ -38,6 +44,8 @@ export interface ClassicTimings {
   defenseMs: number;
   voteMs: number;
   hunterMs: number;
+  /** Quick vote (VIET-DAY-01). */
+  ballotMs: number;
   dawnMs: number;
   duskMs: number;
   /** "Be sure to inform the village when time is almost up" [GS p.3]. */
@@ -56,6 +64,7 @@ export const DEFAULT_TIMINGS: ClassicTimings = {
   defenseMs: 60_000,
   voteMs: 20_000,
   hunterMs: 30_000,
+  ballotMs: 45_000,
   dawnMs: 12_000,
   duskMs: 10_000,
   warningMs: 30_000,
@@ -71,7 +80,9 @@ type DaySub =
       nominee: string;
       endsAt: number;
       votes: Record<string, 'keep' | 'eliminate'>;
-    };
+    }
+  /** Quick vote: target per voter, null = skip. */
+  | { kind: 'ballot'; endsAt: number; votes: Record<string, string | null> };
 
 type Phase =
   | { kind: 'reveal' }
@@ -84,6 +95,8 @@ type Phase =
       remainingMs: number;
       warned: boolean;
       sub: DaySub | null;
+      /** Quick vote: who asked to vote now (saved games: missing). */
+      ready?: string[];
     }
   | { kind: 'dusk'; endsAt: number; death: Death }
   | { kind: 'over'; winners: Winner[] };
@@ -96,6 +109,10 @@ interface NightActs {
   seer: string | null;
   sorceress: string | null;
   spellcaster: string | null;
+  /** Cupid's two picks (night 1). */
+  cupid: string[] | null;
+  /** Cursed Wolf: the victim to curse instead of kill. */
+  curse: string | null;
   /** Night suspicions of players with nothing else to do (anti-tell, end-of-game stats). */
   suspects: Record<string, string>;
   /** Choices that have no effect (first-night Bodyguard); kept only so the phone shows them. */
@@ -103,6 +120,16 @@ interface NightActs {
 }
 
 export interface ClassicGame {
+  /** Rule set; saved games without it are 'uw'. */
+  rules: ClassicRules;
+  /** Ma sói Việt: everyone votes for a player or skips, instead of UW nominations. */
+  quickVote: boolean;
+  /** Players who became werewolves (cursed, or a bitten Half-wolf). */
+  turned: string[];
+  /** Cupid's pair. */
+  lovers: string[] | null;
+  /** Set when the game ends. */
+  winningPlayers: string[];
   /** The story of the game, revealed when it is over. */
   timeline: TimelineEvent[];
   /** Seating order (Insomniac neighbours). */
@@ -135,6 +162,14 @@ export interface ClassicGame {
   memory: {
     lastProtected: string | null;
     witchUsed: boolean;
+    /** Ma sói Việt: the Witch has one healing and one poison potion. */
+    witchSaveUsed: boolean;
+    witchKillUsed: boolean;
+    curseUsed: boolean;
+    /** Elders who already used their spare life. */
+    elderHit: string[];
+    /** Ma sói Việt: the Mute Mage cannot pick the same player two nights running. */
+    lastSilenced: string | null;
     spellcasterUsed: string[];
     /** Wolf Cub died: the next night the wolves take two [RR p.4]. */
     cubDiedPending: boolean;
@@ -164,6 +199,8 @@ export type ClassicAction =
   | { type: 'second'; by: string | null }
   | { type: 'start-vote' }
   | { type: 'vote'; playerId: string; choice: 'keep' | 'eliminate' }
+  | { type: 'ballot'; playerId: string; target: string | null }
+  | { type: 'ready'; playerId: string }
   | { type: 'pause'; paused: boolean }
   | { type: 'skip' }
   | { type: 'tick' };
@@ -183,10 +220,18 @@ export function startClassic(input: {
   seed?: number;
   /** Room setting, 1–5 minutes; default 1 minute (AD-AUTO-06). */
   defenseMinutes?: number;
+  rules?: ClassicRules;
+  quickVote?: boolean;
   timings?: Partial<ClassicTimings>;
 }): ClassicGame {
   const dayMs = input.dayMinutes * 60_000;
+  const viet = input.rules === 'viet';
   return {
+    rules: viet ? 'viet' : 'uw',
+    quickVote: viet && (input.quickVote ?? true),
+    turned: [],
+    lovers: null,
+    winningPlayers: [],
     timeline: [],
     seats: [...input.seats],
     roles: { ...input.roles },
@@ -194,8 +239,9 @@ export function startClassic(input: {
     alive: Object.fromEntries(input.seats.map((id) => [id, true])),
     seen: [],
     reveal: input.reveal,
-    firstNightKill: input.firstNightKill ?? false,
-    wolfMajority: input.wolfMajority ?? false,
+    // Ma sói Việt: wolves hunt from night 1 and the most picked player is bitten (VIET-NIGHT-02).
+    firstNightKill: viet || (input.firstNightKill ?? false),
+    wolfMajority: viet || (input.wolfMajority ?? false),
     seed: input.seed ?? 0,
     timings: {
       ...DEFAULT_TIMINGS,
@@ -213,6 +259,11 @@ export function startClassic(input: {
     memory: {
       lastProtected: null,
       witchUsed: false,
+      witchSaveUsed: false,
+      witchKillUsed: false,
+      curseUsed: false,
+      elderHit: [],
+      lastSilenced: null,
       spellcasterUsed: [],
       cubDiedPending: false,
       cubDouble: false,
@@ -230,7 +281,7 @@ export function startClassic(input: {
 }
 
 export function applyClassic(prev: ClassicGame, action: ClassicAction, now: number): ClassicResult {
-  const g = clone(prev);
+  const g = withDefaults(clone(prev));
 
   if (action.type === 'pause') return pause(g, action.paused, now);
   if (action.type === 'seen') {
@@ -262,6 +313,10 @@ export function applyClassic(prev: ClassicGame, action: ClassicAction, now: numb
       return ok(g);
     case 'vote':
       return vote(g, action.playerId, action.choice, now);
+    case 'ballot':
+      return ballot(g, action.playerId, action.target, now);
+    case 'ready':
+      return ready(g, action.playerId, now);
     case 'skip':
       return skip(g, now);
     default: {
@@ -335,11 +390,14 @@ function onDeadline(g: ClassicGame, at: number) {
       }
       if (sub?.kind === 'defense') return startVoting(g, at);
       if (sub?.kind === 'voting') return resolveVote(g, at);
+      if (sub?.kind === 'ballot') return resolveBallot(g, at);
       if (!p.warned) {
         p.warned = true;
         cue(g, { k: 'time-warning', seconds: Math.round(g.timings.warningMs / 1000) });
         return;
       }
+      // Quick vote: the discussion ends with the vote (VIET-DAY-01).
+      if (g.quickVote) return startBallot(g, at);
       cue(g, { k: 'day-end' });
       return startNight(g, at);
     }
@@ -373,10 +431,11 @@ function shiftDeadlines(g: ClassicGame, delta: number) {
 
 function startNight(g: ClassicGame, at: number) {
   g.night += 1;
+  g.memory.lastSilenced = g.memory.silenced;
   g.memory.silenced = null;
   g.memory.cubDouble = g.memory.cubDiedPending;
   g.memory.cubDiedPending = false;
-  g.calls = nightScript(g.deck, g.night === 1 ? 'first' : 'later', g.firstNightKill).map(
+  g.calls = nightScript(g.deck, g.night === 1 ? 'first' : 'later', g.firstNightKill, g.rules).map(
     (s) => s.call,
   );
   g.acts = emptyActs();
@@ -405,7 +464,7 @@ function openStep(g: ClassicGame, step: number, at: number) {
     const masons = aliveWith(g, 'mason');
     for (const id of masons) learn(g, id, { k: 'masons', ids: masons });
   }
-  if (call === 'witch' && !quietNight(g) && !g.memory.witchUsed) {
+  if (call === 'witch' && !quietNight(g) && witchHasPotion(g)) {
     for (const id of aliveWith(g, 'witch')) {
       learn(g, id, { k: 'witch', night: g.night, targets: [...g.acts.wolfVictims] });
     }
@@ -499,12 +558,22 @@ function resolveNight(g: ClassicGame, at: number) {
     log(g, { k: 'witch', action: acts.witch.action, target: acts.witch.target });
   }
   if (acts.seer) {
-    log(g, { k: 'seer', target: acts.seer, isWolf: roleDef(g.roles[acts.seer]!).seenAsWolf });
+    log(g, { k: 'seer', target: acts.seer, isWolf: seenAsWolf(g, acts.seer) });
   }
   if (acts.sorceress) {
     log(g, { k: 'sorceress', target: acts.sorceress, isSeer: g.roles[acts.sorceress] === 'seer' });
   }
   if (acts.spellcaster) log(g, { k: 'silence', target: acts.spellcaster });
+
+  // Cupid pairs the lovers before anyone dies, so a night-1 death already breaks a heart.
+  if (acts.cupid?.length === 2 && !g.lovers) {
+    const pair = [...acts.cupid];
+    g.lovers = pair;
+    log(g, { k: 'lovers', ids: pair });
+    // VIET-R-CUPID-02: each lover learns the other and both roles.
+    for (const id of pair)
+      learn(g, id, { k: 'lovers', ids: pair, roles: pair.map((l) => g.roles[l]!) });
+  }
 
   if (!quiet) {
     const protectedId = acts.bodyguard; // UW-R-BG-01
@@ -512,7 +581,17 @@ function resolveNight(g: ClassicGame, at: number) {
     for (const victim of acts.wolfVictims) {
       if (victim === protectedId) log(g, { k: 'saved', target: victim, by: 'bodyguard' });
       else if (victim === saved) log(g, { k: 'saved', target: victim, by: 'witch' });
-      else killed.push({ id: victim, cause: 'wolves' });
+      else if (isViet(g) && g.roles[victim] === 'elder' && !memory.elderHit.includes(victim)) {
+        // VIET-R-ELDER-01: the first bite only costs the spare life (also against a curse).
+        memory.elderHit.push(victim);
+        log(g, { k: 'saved', target: victim, by: 'elder' });
+        learn(g, victim, { k: 'elder', night: g.night });
+      } else if (isViet(g) && acts.curse === victim && !memory.curseUsed && !isTurned(g, victim)) {
+        memory.curseUsed = true; // VIET-R-CURSED-WOLF-01
+        turn(g, victim, 'curse');
+      } else if (isViet(g) && g.roles[victim] === 'half-wolf' && !isTurned(g, victim)) {
+        turn(g, victim, 'half-wolf'); // VIET-R-HALF-WOLF-01
+      } else killed.push({ id: victim, cause: 'wolves' });
     }
     if (acts.witch?.action === 'kill' && acts.witch.target) {
       const target = acts.witch.target;
@@ -522,6 +601,8 @@ function resolveNight(g: ClassicGame, at: number) {
       }
     }
     if (acts.witch && acts.witch.action !== 'pass') memory.witchUsed = true; // UW-R-WIT-02
+    if (acts.witch?.action === 'save') memory.witchSaveUsed = true; // VIET-R-WITCH-01
+    if (acts.witch?.action === 'kill') memory.witchKillUsed = true;
     memory.lastProtected = acts.bodyguard; // UW-R-BG-02
   }
 
@@ -533,7 +614,7 @@ function resolveNight(g: ClassicGame, at: number) {
     g.suspected[target] = (g.suspected[target] ?? 0) + 1;
   }
 
-  const deaths = killed.map((k) => kill(g, k.id, k.cause));
+  const deaths = killed.flatMap((k) => kill(g, k.id, k.cause));
   g.phase = { kind: 'dawn', endsAt: at + g.timings.dawnMs, deaths, silenced: memory.silenced };
   cue(g, { k: 'dawn', deaths, silenced: memory.silenced });
 }
@@ -549,12 +630,20 @@ function neighbourWoke(g: ClassicGame, id: string): boolean {
   neighbours.delete(id);
   const woke = new Set<ClassicRoleId>();
   for (const call of g.calls) {
-    if (call === 'wolves') {
-      woke.add('werewolf');
-      woke.add('wolf-cub');
-    } else woke.add(call);
+    if (call === 'wolves') for (const r of PACK_ROLES) woke.add(r);
+    else if (call === 'curse') woke.add('cursed-wolf');
+    else woke.add(call);
   }
-  return [...neighbours].some((n) => woke.has(g.roles[n]!));
+  return [...neighbours].some((n) => woke.has(g.roles[n]!) || isTurned(g, n));
+}
+
+/** Becomes a werewolf instead of dying; learns it, and meets the pack, at dawn (VIET-R-TURN-01). */
+function turn(g: ClassicGame, id: string, by: 'curse' | 'half-wolf') {
+  g.turned.push(id);
+  log(g, { k: 'turned', target: id, by });
+  learn(g, id, { k: 'turned', night: g.night });
+  const pack = alivePack(g);
+  for (const w of pack) learn(g, w, { k: 'wolves', ids: pack });
 }
 
 // ---------------------------------------------------------------------------
@@ -572,6 +661,8 @@ function act(
 
   if (prompt.kind === 'witch') {
     if (!witch) return fail('invalid_action');
+    if (witch === 'save' && prompt.canSave === false) return fail('not_allowed');
+    if (witch === 'kill' && prompt.canKill === false) return fail('not_allowed');
     const target = players[0] ?? null;
     if (witch === 'save' && (!target || !prompt.targets.includes(target)))
       return fail('invalid_action');
@@ -593,8 +684,7 @@ function act(
       const then = g.phase.then;
       log(g, { k: 'shot', hunter: g.phase.hunter, target: target ?? null });
       if (target) {
-        const death = kill(g, target, 'hunter');
-        cue(g, { k: 'eliminated', death });
+        for (const death of kill(g, target, 'hunter')) cue(g, { k: 'eliminated', death });
       }
       afterDeaths(g, now, then);
       return ok(g);
@@ -602,6 +692,15 @@ function act(
     case 'wolves':
       if (players.length !== prompt.count) return fail('invalid_action');
       g.acts.wolves[playerId] = players;
+      return ok(g);
+    case 'cupid':
+      if (players.length !== 2) return fail('invalid_action');
+      g.acts.cupid = players;
+      return ok(g);
+    case 'curse':
+      // An empty pick takes the curse back: the victim is simply bitten.
+      if (players.length > 1) return fail('invalid_action');
+      g.acts.curse = target ?? null;
       return ok(g);
     default:
       if (players.length !== 1 || !target) return fail('invalid_action');
@@ -614,12 +713,7 @@ function act(
       break;
     case 'seer':
       g.acts.seer = target;
-      learn(g, playerId, {
-        k: 'seer',
-        night: g.night,
-        target,
-        isWolf: roleDef(g.roles[target]!).seenAsWolf,
-      });
+      learn(g, playerId, { k: 'seer', night: g.night, target, isWolf: seenAsWolf(g, target) });
       break;
     case 'sorceress':
       g.acts.sorceress = target;
@@ -644,6 +738,7 @@ function act(
 
 function nominate(g: ClassicGame, by: string | null, target: string, now: number): ClassicResult {
   const p = g.phase;
+  if (g.quickVote) return fail('wrong_phase');
   if (p.kind !== 'day' || p.sub || p.endsAt === null) return fail('wrong_phase');
   if (!g.alive[target]) return fail('invalid_action');
   if (by !== null) {
@@ -678,7 +773,7 @@ function second(g: ClassicGame, by: string | null, now: number): ClassicResult {
 
 function startVoting(g: ClassicGame, at: number) {
   const p = g.phase;
-  if (p.kind !== 'day' || !p.sub) return;
+  if (p.kind !== 'day' || !p.sub || p.sub.kind === 'ballot') return;
   const votes: Record<string, 'keep' | 'eliminate'> = {};
   // The Village Idiot always votes to eliminate [RR p.1].
   for (const id of aliveWith(g, 'village-idiot')) votes[id] = 'eliminate';
@@ -718,10 +813,78 @@ function resolveVote(g: ClassicGame, at: number) {
   cue(g, { k: 'vote-result', nominee, eliminate: eliminateCount, keep: keepCount, eliminated });
 
   if (!eliminated) return resumeDiscussion(g, at);
-  const death = kill(g, nominee, 'vote');
-  // UW-VOTE-05: the village falls asleep immediately.
+  hang(g, nominee, at);
+}
+
+/** The village's choice dies (with a lover, if any) and the village falls asleep (UW-VOTE-05). */
+function hang(g: ClassicGame, id: string, at: number) {
+  const [death, ...more] = kill(g, id, 'vote');
+  if (!death) return;
   g.phase = { kind: 'dusk', endsAt: at + g.timings.duskMs, death };
   cue(g, { k: 'eliminated', death });
+  for (const d of more) cue(g, { k: 'eliminated', death: d });
+}
+
+// Quick vote (VIET-DAY-01) ---------------------------------------------------
+
+function startBallot(g: ClassicGame, at: number) {
+  const p = g.phase;
+  if (p.kind !== 'day' || p.sub) return;
+  p.remainingMs = p.endsAt === null ? p.remainingMs : Math.max(0, p.endsAt - at);
+  p.endsAt = null;
+  p.sub = { kind: 'ballot', endsAt: at + g.timings.ballotMs, votes: {} };
+  cue(g, { k: 'ballot' });
+}
+
+function ready(g: ClassicGame, playerId: string, now: number): ClassicResult {
+  const p = g.phase;
+  if (!g.quickVote || p.kind !== 'day' || p.sub) return fail('wrong_phase');
+  if (!g.alive[playerId]) return fail('not_allowed');
+  const list = (p.ready ??= []);
+  if (!list.includes(playerId)) list.push(playerId);
+  // More than half of the living players: vote now.
+  if (list.filter((id) => g.alive[id]).length > aliveIds(g).length / 2) startBallot(g, now);
+  return ok(g);
+}
+
+function ballot(
+  g: ClassicGame,
+  playerId: string,
+  target: string | null,
+  now: number,
+): ClassicResult {
+  const p = g.phase;
+  if (p.kind !== 'day' || p.sub?.kind !== 'ballot') return fail('wrong_phase');
+  if (!g.alive[playerId]) return fail('not_allowed');
+  if (target !== null && (!g.alive[target] || target === playerId)) return fail('invalid_action');
+  const votes = p.sub.votes;
+  votes[playerId] = target;
+  if (aliveIds(g).every((id) => id in votes)) resolveBallot(g, now);
+  return ok(g);
+}
+
+/**
+ * Most votes is hanged. A tie at the top, or at least as many skips (no vote counts as a skip),
+ * saves everyone. Either way the night follows: one vote per day.
+ */
+function resolveBallot(g: ClassicGame, at: number) {
+  const p = g.phase;
+  if (p.kind !== 'day' || p.sub?.kind !== 'ballot') return;
+  const votes: Record<string, string | null> = {};
+  for (const id of aliveIds(g)) votes[id] = p.sub.votes[id] ?? null;
+  const tally = new Map<string, number>();
+  for (const target of Object.values(votes)) {
+    if (target) tally.set(target, (tally.get(target) ?? 0) + 1);
+  }
+  const skips = Object.values(votes).filter((v) => v === null).length;
+  const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1]);
+  const [top, second] = ranked;
+  const target = top && top[1] > skips && (!second || second[1] < top[1]) ? top[0] : null;
+  log(g, { k: 'ballot', votes, target });
+  cue(g, { k: 'ballot-result', target, votes: target ? top![1] : 0, skips });
+  if (target) return hang(g, target, at);
+  cue(g, { k: 'day-end' });
+  startNight(g, at);
 }
 
 function resumeDiscussion(g: ClassicGame, at: number) {
@@ -736,6 +899,12 @@ function resumeDiscussion(g: ClassicGame, at: number) {
 function skip(g: ClassicGame, now: number): ClassicResult {
   const p = g.phase;
   if (p.kind !== 'day') return fail('wrong_phase');
+  if (g.quickVote) {
+    // Host: open the vote now, or close it now.
+    if (!p.sub) startBallot(g, now);
+    else if (p.sub.kind === 'ballot') resolveBallot(g, now);
+    return ok(g);
+  }
   if (p.sub?.kind === 'defense') {
     startVoting(g, now);
     return ok(g);
@@ -749,21 +918,27 @@ function skip(g: ClassicGame, now: number): ClassicResult {
 // ---------------------------------------------------------------------------
 // Deaths, hunters, winners
 
-function kill(g: ClassicGame, id: string, cause: DeathCause): Death {
+/** Eliminates a player, then their lover (heartbreak). Returns every death, the player first. */
+function kill(g: ClassicGame, id: string, cause: DeathCause): Death[] {
+  if (!g.alive[id]) return [];
   g.alive[id] = false;
   const role = g.roles[id]!;
-  if (role === 'hunter') g.pendingHunters.push(id);
+  const viet = isViet(g);
+  // VIET-R-HUNTER-01: a poisoned Hunter cannot shoot.
+  if (role === 'hunter' && !(viet && cause === 'witch')) g.pendingHunters.push(id);
   if (role === 'wolf-cub') g.memory.cubDiedPending = true;
-  if (role === 'tanner') g.memory.tannerWon = true;
+  // VIET-R-TANNER-01: the Tanner only wins when the village hangs them.
+  if (role === 'tanner' && (!viet || cause === 'vote')) g.memory.tannerWon = true;
   const death: Death = {
     playerId: id,
     cause,
     role: g.reveal === 'role' ? role : null,
-    team: g.reveal === 'none' ? null : roleDef(role).team,
+    team: g.reveal === 'none' ? null : teamOf(g, id),
   };
   g.deaths.push({ ...death, day: Math.max(g.day, g.night) });
   log(g, { k: 'death', playerId: id, cause });
-  return death;
+  const partner = g.lovers?.includes(id) ? g.lovers.find((l) => l !== id) : undefined;
+  return partner ? [death, ...kill(g, partner, 'heartbreak')] : [death];
 }
 
 function afterDeaths(g: ClassicGame, at: number, then: 'day' | 'night') {
@@ -781,17 +956,46 @@ function afterDeaths(g: ClassicGame, at: number, then: 'day' | 'night') {
   else startNight(g, at);
 }
 
-/** UW-END-01/02. */
+/**
+ * UW-END-01/02. Ma sói Việt lovers from different teams (VIET-R-CUPID-03) play for themselves:
+ * they win when only the two of them are left; the wolves need to outnumber them as well.
+ */
 export function computeWinners(g: ClassicGame): Winner[] | null {
   if (g.memory.tannerWon) return ['tanner'];
-  const wolves = aliveIds(g).filter((id) => roleDef(g.roles[id]!).seenAsWolf).length;
-  const village = aliveIds(g).filter((id) => roleDef(g.roles[id]!).team === 'village').length;
-  if (wolves === 0) return ['village'];
-  if (wolves >= village) return ['wolf'];
+  const alive = aliveIds(g);
+  const mixed = mixedLovers(g);
+  if (mixed && alive.length === 2) return ['lovers'];
+  const wolves = alive.filter((id) => seenAsWolf(g, id));
+  if (wolves.length === 0) return ['village'];
+  if (mixed) {
+    const pack = wolves.filter((id) => !mixed.includes(id));
+    if (pack.length && pack.length >= alive.length - pack.length) return ['wolf'];
+    return null;
+  }
+  const village = alive.filter((id) => teamOf(g, id) === 'village').length;
+  if (wolves.length >= village) return ['wolf'];
   return null;
 }
 
+/** Both lovers alive and on different teams: their own side. */
+function mixedLovers(g: ClassicGame): string[] | null {
+  const pair = g.lovers;
+  if (!pair || pair.length !== 2 || !pair.every((id) => g.alive[id])) return null;
+  return teamOf(g, pair[0]!) !== teamOf(g, pair[1]!) ? pair : null;
+}
+
 function gameOver(g: ClassicGame, winners: Winner[]) {
+  const mixed = mixedLovers(g);
+  g.winningPlayers = g.seats.filter((id) => {
+    if (winners.includes('lovers')) return mixed?.includes(id) ?? false;
+    if (winners.includes('tanner')) return g.roles[id] === 'tanner' && !g.alive[id];
+    if (mixed?.includes(id)) return false;
+    const team = teamOf(g, id);
+    return (
+      (team === 'village' && winners.includes('village')) ||
+      (team === 'wolf' && winners.includes('wolf'))
+    );
+  });
   g.phase = { kind: 'over', winners };
   cue(g, { k: 'game-over', winners });
 }
@@ -806,8 +1010,14 @@ function startDay(g: ClassicGame, at: number) {
     remainingMs: ms,
     warned: ms <= g.timings.warningMs * 2,
     sub: null,
+    ready: [],
   };
-  cue(g, { k: 'day', n: g.day, minutes: Math.round(ms / 60_000) });
+  cue(g, {
+    k: 'day',
+    n: g.day,
+    minutes: Math.round(ms / 60_000),
+    ...(g.quickVote ? { quick: true } : {}),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -842,6 +1052,15 @@ function promptFor(g: ClassicGame, id: string): Prompt {
         forced: role === 'village-idiot',
       };
     }
+    if (sub?.kind === 'ballot') {
+      // The Mute Mage's victim cannot talk but still votes.
+      return {
+        kind: 'ballot',
+        options: others(g, id),
+        yours: sub.votes[id] ?? null,
+        voted: id in sub.votes,
+      };
+    }
     return sleep;
   }
   if (p.kind !== 'night') return sleep;
@@ -850,7 +1069,7 @@ function promptFor(g: ClassicGame, id: string): Prompt {
   const acts = g.acts;
   const suspect = (note: string | null) =>
     pick(g, 'suspect', others(g, id), 1, acts.suspects[id] ? [acts.suspects[id]] : [], note);
-  const isWolf = role === 'werewolf' || role === 'wolf-cub';
+  const isWolf = inPack(g, id);
 
   if (call === 'wolves' && isWolf) {
     const pack = alivePack(g).map((w) => ({ id: w, picks: acts.wolves[w] ?? [] }));
@@ -865,24 +1084,40 @@ function promptFor(g: ClassicGame, id: string): Prompt {
       pack,
     };
   }
-  if (call !== role) return suspect(null);
+  // A turned player lost their old power (VIET-R-TURN-01).
+  const acting = isTurned(g, id) ? null : role;
+  if (call === 'curse' && acting === 'cursed-wolf') {
+    if (g.memory.curseUsed) return suspect('used');
+    const victim = acts.wolfVictims[0];
+    if (!victim) return suspect('no-victim');
+    return pick(g, 'curse', [victim], 1, acts.curse ? [acts.curse] : [], 'curse');
+  }
+  if (call === 'cupid' && acting === 'cupid') {
+    // Cupid may pair themselves (VIET-R-CUPID-01).
+    return pick(g, 'cupid', aliveIds(g), 2, acts.cupid ?? []);
+  }
+  if (call !== acting) return suspect(null);
 
   switch (call) {
     case 'bodyguard': {
       const quiet = quietNight(g);
-      const options = others(g, id).filter((o) => quiet || o !== g.memory.lastProtected);
+      // Ma sói Việt: the Bodyguard may protect themselves (VIET-R-BG-01).
+      const pool = isViet(g) ? aliveIds(g) : others(g, id);
+      const options = pool.filter((o) => quiet || o !== g.memory.lastProtected);
       const chosen = quiet ? acts.dummy[id] : acts.bodyguard;
       const selected = chosen ? [chosen] : [];
       return pick(g, 'bodyguard', options, 1, selected, quiet ? 'no-effect' : null);
     }
     case 'witch':
       if (quietNight(g)) return suspect('no-effect');
-      if (g.memory.witchUsed) return suspect('used');
+      if (!witchHasPotion(g)) return suspect('used');
       return {
         kind: 'witch',
         targets: [...acts.wolfVictims],
         options: others(g, id),
         choice: acts.witch,
+        canSave: !isViet(g) || !g.memory.witchSaveUsed,
+        canKill: !isViet(g) || !g.memory.witchKillUsed,
       };
     case 'seer':
       return {
@@ -895,7 +1130,10 @@ function promptFor(g: ClassicGame, id: string): Prompt {
         locked: !!acts.sorceress,
       };
     case 'spellcaster': {
-      const options = others(g, id).filter((o) => !g.memory.spellcasterUsed.includes(o));
+      // UW: never the same player twice; Ma sói Việt: not two nights running (VIET-R-MUTE-01).
+      const options = others(g, id).filter((o) =>
+        isViet(g) ? o !== g.memory.lastSilenced : !g.memory.spellcasterUsed.includes(o),
+      );
       return pick(g, 'spellcaster', options, 1, acts.spellcaster ? [acts.spellcaster] : []);
     }
     case 'mason':
@@ -946,12 +1184,15 @@ function phaseView(g: ClassicGame): ClassicPhaseView {
       return { kind: 'over', winners: p.winners };
     case 'day': {
       const sub = p.sub;
+      const total = aliveIds(g).length;
       return {
         kind: 'day',
         day: g.day,
         silenced: g.memory.silenced,
         endsAt: p.endsAt,
         remainingMs: p.remainingMs,
+        ready: (p.ready ?? []).filter((id) => g.alive[id]),
+        readyNeeded: Math.floor(total / 2) + 1,
         sub:
           sub === null
             ? null
@@ -961,16 +1202,19 @@ function phaseView(g: ClassicGame): ClassicPhaseView {
                   nominee: sub.nominee,
                   endsAt: sub.endsAt,
                   voted: Object.keys(sub.votes).length,
-                  total: aliveIds(g).length,
+                  total,
                 }
-              : sub,
+              : sub.kind === 'ballot'
+                ? { kind: 'ballot', endsAt: sub.endsAt, votes: { ...sub.votes }, total }
+                : sub,
       };
     }
   }
 }
 
 /** Projection for one player, or for the narrator display when `viewer` is null. */
-export function classicView(g: ClassicGame, viewer: string | null, now: number): ClassicView {
+export function classicView(game: ClassicGame, viewer: string | null, now: number): ClassicView {
+  const g = withDefaults({ ...game, memory: { ...game.memory } });
   const over = g.phase.kind === 'over';
   return {
     kind: 'classic',
@@ -985,12 +1229,14 @@ export function classicView(g: ClassicGame, viewer: string | null, now: number):
         id,
         alive: !dead,
         role: showRole ? role : null,
-        team: showTeam ? roleDef(role).team : null,
+        team: showTeam ? teamOf(g, id) : null,
       };
     }),
     phase: over ? phaseView(g) : hideNightCauses(phaseView(g)),
     cues: over ? g.cues : g.cues.map(hideCueCause),
     wolfMajority: g.wolfMajority,
+    rules: g.rules,
+    quickVote: g.quickVote,
     clock: clockOf(g),
     you:
       viewer !== null && viewer in g.roles
@@ -999,6 +1245,7 @@ export function classicView(g: ClassicGame, viewer: string | null, now: number):
             alive: !!g.alive[viewer],
             seen: g.seen.includes(viewer),
             silenced: g.phase.kind === 'day' && g.memory.silenced === viewer,
+            turned: isTurned(g, viewer),
             knowledge: g.knowledge[viewer] ?? [],
             prompt: promptFor(g, viewer),
           }
@@ -1010,6 +1257,9 @@ export function classicView(g: ClassicGame, viewer: string | null, now: number):
           deaths: g.deaths,
           votes: g.votes,
           suspected: g.suspected,
+          winningPlayers: g.winningPlayers,
+          turned: g.turned,
+          lovers: g.lovers,
         }
       : null,
   };
@@ -1068,6 +1318,8 @@ function emptyActs(): NightActs {
     seer: null,
     sorceress: null,
     spellcaster: null,
+    cupid: null,
+    curse: null,
     suspects: {},
     dummy: {},
   };
@@ -1086,7 +1338,52 @@ function aliveWith(g: ClassicGame, role: ClassicRoleId): string[] {
 }
 
 function alivePack(g: ClassicGame): string[] {
-  return aliveIds(g).filter((id) => g.roles[id] === 'werewolf' || g.roles[id] === 'wolf-cub');
+  return aliveIds(g).filter((id) => inPack(g, id));
+}
+
+function isViet(g: ClassicGame): boolean {
+  return g.rules === 'viet';
+}
+
+function isTurned(g: ClassicGame, id: string): boolean {
+  return g.turned.includes(id);
+}
+
+/** Wakes and hunts with the wolves. */
+function inPack(g: ClassicGame, id: string): boolean {
+  return PACK_ROLES.includes(g.roles[id]!) || isTurned(g, id);
+}
+
+/** What the Seer sees, and who counts as a wolf for the win. */
+function seenAsWolf(g: ClassicGame, id: string): boolean {
+  return isTurned(g, id) || roleDef(g.roles[id]!).seenAsWolf;
+}
+
+function teamOf(g: ClassicGame, id: string): Team {
+  return isTurned(g, id) ? 'wolf' : roleDef(g.roles[id]!).team;
+}
+
+function witchHasPotion(g: ClassicGame): boolean {
+  return isViet(g) ? !(g.memory.witchSaveUsed && g.memory.witchKillUsed) : !g.memory.witchUsed;
+}
+
+/** Games saved before Ma sói Việt existed lack its fields. */
+function withDefaults(g: ClassicGame): ClassicGame {
+  g.rules ??= 'uw';
+  g.quickVote ??= false;
+  g.turned ??= [];
+  g.lovers ??= null;
+  g.winningPlayers ??= [];
+  g.timings = { ...DEFAULT_TIMINGS, ...g.timings };
+  const m = g.memory;
+  m.witchSaveUsed ??= false;
+  m.witchKillUsed ??= false;
+  m.curseUsed ??= false;
+  m.elderHit ??= [];
+  m.lastSilenced ??= null;
+  g.acts.cupid ??= null;
+  g.acts.curse ??= null;
+  return g;
 }
 
 function learn(g: ClassicGame, id: string, item: Knowledge) {

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Knowledge } from '@bwf/protocol';
   import { ONE_NIGHT_TEXT } from '../content/one-night-roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t } from '../i18n.svelte.ts';
 
   /** The player's private notes: everything they learned at night. */
@@ -26,6 +27,16 @@
         return t(k.woke ? 'kInsomniacYes' : 'kInsomniacNo', { n: String(k.night) });
       case 'witch':
         return t('kWitch', { n: String(k.night), names: list(k.targets) });
+      case 'lovers':
+        return t('kLovers', {
+          pair: k.ids
+            .map((id, i) => `${names(id)} (${k.roles[i] ? roleText(k.roles[i]).name : '?'})`)
+            .join(i18n.lang === 'vi' ? ' và ' : ' and '),
+        });
+      case 'turned':
+        return t('kTurned', { n: String(k.night) });
+      case 'elder':
+        return t('kElder', { n: String(k.night) });
       case 'on-minion':
         return t('kMinion', { names: list(k.ids) });
       case 'on-center':

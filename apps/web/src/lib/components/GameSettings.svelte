@@ -26,6 +26,7 @@
   const games = $derived(
     segment(
       [
+        { value: 'viet', label: 'gameViet', hint: 'gameVietHint' },
         { value: 'classic', label: 'gameClassic', hint: 'gameClassicHint' },
         { value: 'one-night', label: 'gameOneNight', hint: 'gameOneNightHint' },
       ],
@@ -89,7 +90,7 @@
     {@render choices(games)}
   </div>
 
-  {#if setup.game === 'classic'}
+  {#if setup.game !== 'one-night'}
     <div>
       <p class="mb-2 text-sm font-semibold text-slate-300">{t('modeLabel')}</p>
       {@render choices(modes)}
@@ -99,6 +100,24 @@
         <p class="mb-2 text-sm font-semibold text-slate-300">{t('revealLabel')}</p>
         {@render choices(reveals)}
       </div>
+    {/if}
+  {/if}
+
+  {#if setup.game === 'viet'}
+    <p class="text-xs leading-snug text-slate-400">{t('vietRulesNote')}</p>
+    {#if setup.mode === 'auto'}
+      <label class="flex items-start justify-between gap-3">
+        <span>
+          <span class="block text-sm font-semibold">{t('quickVoteLabel')}</span>
+          <span class="block text-xs text-slate-400">{t('quickVoteHint')}</span>
+        </span>
+        <input
+          type="checkbox"
+          class="mt-1 size-6 shrink-0 accent-moon"
+          checked={setup.quickVote}
+          onchange={(e) => set({ quickVote: e.currentTarget.checked })}
+        />
+      </label>
     {/if}
   {/if}
 
@@ -149,7 +168,7 @@
       />
     </label>
 
-    {#if setup.game === 'classic' && setup.mode === 'auto'}
+    {#if setup.game !== 'one-night' && setup.mode === 'auto' && !(setup.game === 'viet' && setup.quickVote)}
       {@const defense = setup.defenseMinutes ?? DEFENSE_MINUTES_DEFAULT}
       <!-- Same kind of control as the day length above. -->
       <label class="block">

@@ -2,6 +2,7 @@
   import {
     canDeal,
     cardCount,
+    deckRoles,
     presetsFor,
     roleDef,
     seatCount,
@@ -11,12 +12,14 @@
     type SetupIssue,
   } from '@bwf/engine';
   import {
-    CLASSIC_ROLE_IDS,
+    UW_ROLE_IDS,
+    VIET_ROLE_IDS,
     type ClassicRoleId,
     type LobbyView,
     type SetupView,
   } from '@bwf/protocol';
-  import { FENCE_COLOR, ROLE_ICON, ROLE_TEXT, TEAM_TEXT } from '../content/roles.ts';
+  import { FENCE_COLOR, ROLE_ICON, TEAM_TEXT } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t, type MessageKey } from '../i18n.svelte.ts';
 
   /** Host-only deck editor. Every change is sent to the server, which is the source of truth. */
@@ -34,30 +37,44 @@
 
   const playerIds = $derived(lobby.players.map((p) => p.id));
   const manual = $derived(setup.mode === 'manual');
+  const viet = $derived(setup.game === 'viet');
+  // Ma sói Việt with the automatic deck: the cards follow the head count, nothing to edit.
+  const auto = $derived(viet && setup.autoRoles);
+  const moderatorId = $derived(manual ? setup.moderatorId : null);
   // With the app as moderator, everyone gets a card.
-  const deck = $derived({ roles: setup.roles, moderatorId: manual ? setup.moderatorId : null });
-  const seats = $derived(seatCount(deck, playerIds));
-  const cards = $derived(cardCount(setup.roles));
-  const points = $derived(totalPoints(setup.roles));
+  const seats = $derived(seatCount({ roles: {}, moderatorId }, playerIds));
+  const roles = $derived(deckRoles(setup, seats));
+  const deck = $derived({ roles, moderatorId, game: setup.game });
+  const cards = $derived(cardCount(roles));
+  const points = $derived(totalPoints(roles));
   const issues = $derived(validateSetup(deck, playerIds));
   const dealable = $derived(canDeal(issues));
-  const presets = $derived(presetsFor(seats));
+  const presets = $derived(viet ? [] : presetsFor(seats));
 
   const teams = ['village', 'wolf', 'independent'] as const;
   const byTeam = $derived(
     teams.map((team) => ({
       team,
-      roles: CLASSIC_ROLE_IDS.filter((id) => roleDef(id).team === team),
+      roles: (viet ? VIET_ROLE_IDS : UW_ROLE_IDS).filter((id) => roleDef(id).team === team),
     })),
   );
 
+  function setRoles(next: SetupView['roles']) {
+    onChange(viet ? { ...setup, vietRoles: next } : { ...setup, roles: next });
+  }
+
   function setCount(id: ClassicRoleId, count: number) {
     const max = roleDef(id).max;
-    onChange({ ...setup, roles: { ...setup.roles, [id]: Math.max(0, Math.min(max, count)) } });
+    setRoles({ ...roles, [id]: Math.max(0, Math.min(max, count)) });
   }
 
   function applyPreset(preset: Preset) {
-    onChange({ ...setup, roles: { ...preset.roles } });
+    setRoles({ ...preset.roles });
+  }
+
+  /** Turning the automatic deck off starts from the cards it would have dealt. */
+  function setAuto(on: boolean) {
+    onChange({ ...setup, autoRoles: on, ...(on ? {} : { vietRoles: { ...roles } }) });
   }
 
   const presetLabel: Record<Preset['id'], MessageKey> = {
@@ -75,7 +92,7 @@
       case 'too_many':
         return t('issueTooMany', {
           max: String(issue.max),
-          role: ROLE_TEXT[i18n.lang][issue.role].name,
+          role: roleText(issue.role).name,
         });
       case 'moderator_missing':
         return t('issueModeratorMissing');
@@ -85,6 +102,10 @@
         return t('issueLoneMason');
       case 'unbalanced':
         return t('issueUnbalanced', { points: formatPoints(issue.points) });
+      case 'not_in_game':
+        return t('issueNotInGame', { role: roleText(issue.role).name });
+      case 'too_many_wolves':
+        return t('issueTooManyWolves');
     }
   }
 
@@ -118,6 +139,26 @@
     </label>
   {/if}
 
+  {#if viet}
+    <label class="flex items-start justify-between gap-3 rounded-xl bg-night-900 px-4 py-3">
+      <span>
+        <span class="block text-sm font-semibold">{t('autoRolesLabel')}</span>
+        <span class="block text-xs text-slate-400">{t('autoRolesHint')}</span>
+      </span>
+      <input
+        type="checkbox"
+        class="mt-1 size-6 shrink-0 accent-moon"
+        checked={setup.autoRoles}
+        onchange={(e) => setAuto(e.currentTarget.checked)}
+      />
+    </label>
+    {#if auto}
+      <p class="text-sm font-semibold text-slate-300">
+        {t('autoDeckTitle', { n: String(seats) })}
+      </p>
+    {/if}
+  {/if}
+
   <!-- Presets -->
   {#if presets.length}
     <div>
@@ -144,46 +185,55 @@
 
   <!-- Role counters -->
   {#each byTeam as group (group.team)}
-    <div>
-      <p class="mb-2 text-sm font-semibold text-slate-300">{TEAM_TEXT[i18n.lang][group.team]}</p>
-      <ul class="divide-y divide-night-800 overflow-hidden rounded-xl bg-night-900">
-        {#each group.roles as id (id)}
-          {@const def = roleDef(id)}
-          {@const count = setup.roles[id] ?? 0}
-          <li class="flex min-h-14 items-center gap-3 px-3 py-2">
-            <span
-              class="h-8 w-1.5 shrink-0 rounded-full"
-              style:background={FENCE_COLOR[def.fence]}
-              aria-hidden="true"
-            ></span>
-            <span class="text-2xl" aria-hidden="true">{ROLE_ICON[id]}</span>
-            <span class="flex-1 truncate {count ? '' : 'text-slate-400'}">
-              {ROLE_TEXT[i18n.lang][id].name}
-              <span class="ml-1 font-mono text-xs text-slate-500">{formatPoints(def.points)}</span>
-            </span>
-            <button
-              type="button"
-              class="size-11 rounded-lg bg-night-800 text-xl disabled:opacity-30"
-              aria-label="−"
-              disabled={count === 0}
-              onclick={() => setCount(id, count - 1)}
-            >
-              −
-            </button>
-            <span class="w-6 text-center font-mono text-lg">{count}</span>
-            <button
-              type="button"
-              class="size-11 rounded-lg bg-night-800 text-xl disabled:opacity-30"
-              aria-label="+"
-              disabled={count >= def.max}
-              onclick={() => setCount(id, count + 1)}
-            >
-              +
-            </button>
-          </li>
-        {/each}
-      </ul>
-    </div>
+    {@const shown = auto ? group.roles.filter((id) => (roles[id] ?? 0) > 0) : group.roles}
+    {#if shown.length}
+      <div>
+        <p class="mb-2 text-sm font-semibold text-slate-300">{TEAM_TEXT[i18n.lang][group.team]}</p>
+        <ul class="divide-y divide-night-800 overflow-hidden rounded-xl bg-night-900">
+          {#each shown as id (id)}
+            {@const def = roleDef(id)}
+            {@const count = roles[id] ?? 0}
+            <li class="flex min-h-14 items-center gap-3 px-3 py-2">
+              <span
+                class="h-8 w-1.5 shrink-0 rounded-full"
+                style:background={FENCE_COLOR[def.fence]}
+                aria-hidden="true"
+              ></span>
+              <span class="text-2xl" aria-hidden="true">{ROLE_ICON[id]}</span>
+              <span class="flex-1 truncate {count ? '' : 'text-slate-400'}">
+                {roleText(id).name}
+                <span class="ml-1 font-mono text-xs text-slate-500">
+                  {formatPoints(def.points)}
+                </span>
+              </span>
+              {#if !auto}
+                <button
+                  type="button"
+                  class="size-11 rounded-lg bg-night-800 text-xl disabled:opacity-30"
+                  aria-label="−"
+                  disabled={count === 0}
+                  onclick={() => setCount(id, count - 1)}
+                >
+                  −
+                </button>
+              {/if}
+              <span class="w-6 text-center font-mono text-lg">{count}</span>
+              {#if !auto}
+                <button
+                  type="button"
+                  class="size-11 rounded-lg bg-night-800 text-xl disabled:opacity-30"
+                  aria-label="+"
+                  disabled={count >= def.max}
+                  onclick={() => setCount(id, count + 1)}
+                >
+                  +
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
   {/each}
 
   <label class="flex items-center justify-between rounded-xl bg-night-900 px-4 py-3">

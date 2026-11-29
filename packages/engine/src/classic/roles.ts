@@ -44,7 +44,16 @@ const ROLES: readonly RoleDef[] = [
   role('insomniac', 'village', 'village-support', 1, 1, 'every-night', false, ['RR-INSOMNIAC']),
   // Masons learn each other on the first night (🔍 exact timing not printed in [RR]).
   role('mason', 'village', 'village-support', 2, 3, 'first-night', false, ['RR-MASON']),
+  // Ma sói Việt roles (docs/rules/viet.md). Points are the project's own estimate.
+  role('cupid', 'village', 'village-support', -1, 1, 'first-night', false, ['VIET-R-CUPID']),
+  role('elder', 'village', 'village-support', 3, 1, 'never', false, ['VIET-R-ELDER']),
+  role('cursed-wolf', 'wolf', 'wolf', -8, 1, 'every-night', true, ['VIET-R-CURSED-WOLF']),
+  // Village team until the wolves bite them; then a werewolf (VIET-R-HALF-WOLF).
+  role('half-wolf', 'village', 'villager', -2, 1, 'never', false, ['VIET-R-HALF-WOLF']),
 ];
+
+/** Roles that wake with the pack and pick the victim. */
+export const PACK_ROLES: readonly ClassicRoleId[] = ['werewolf', 'wolf-cub', 'cursed-wolf'];
 
 export const CLASSIC_ROLES: ReadonlyMap<ClassicRoleId, RoleDef> = new Map(
   ROLES.map((r) => [r.id, r]),

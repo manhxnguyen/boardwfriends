@@ -5,7 +5,7 @@
 
   /** 📖 button that opens the rules reference over whatever screen is showing. */
   let {
-    game = 'classic',
+    game = 'viet',
     classicDeck = null,
     oneNightDeck = null,
     large = false,

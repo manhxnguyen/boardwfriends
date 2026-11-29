@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { roleDef } from '@bwf/engine';
   import type { ClassicView, LobbyView, Prompt } from '@bwf/protocol';
   import type { RoomConnection } from '../connection.svelte.ts';
   import { callTitle, cueText } from '../content/narration.ts';
-  import { ROLE_ICON, ROLE_TEXT, TEAM_TEXT } from '../content/roles.ts';
+  import { ROLE_ICON, TEAM_TEXT } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t, type MessageKey } from '../i18n.svelte.ts';
+  import BallotBoard from './BallotBoard.svelte';
   import Countdown from './Countdown.svelte';
   import FinalCountdown from './FinalCountdown.svelte';
   import GameRecap from './GameRecap.svelte';
@@ -96,6 +97,8 @@
     sorceress: 'sorceressTitle',
     spellcaster: 'spellcasterTitle',
     hunter: 'hunterTitle',
+    cupid: 'cupidTitle',
+    curse: 'curseTitle',
     'on-doppel': 'doppelTitle',
     'on-werewolf': 'loneWolfTitle',
     'on-seer': 'seerChoose',
@@ -109,16 +112,17 @@
     'no-effect': 'noEffect',
     used: 'usedPower',
     double: 'wolvesDouble',
+    'no-victim': 'noVictim',
   };
 
   let witchKilling = $state(false);
 
-  const yourTeamWon = $derived.by(() => {
-    if (phase.kind !== 'over' || !you) return false;
-    const team = roleDef(you.role).team;
-    if (you.role === 'tanner') return phase.winners.includes('tanner');
-    return team === 'village' ? phase.winners.includes('village') : phase.winners.includes('wolf');
-  });
+  // The engine lists every winner (turned players, lovers and the Tanner included).
+  const yourTeamWon = $derived(
+    phase.kind === 'over' && !!conn.you && !!view.stats?.winningPlayers?.includes(conn.you),
+  );
+  const quick = $derived(view.quickVote === true);
+  const living = $derived(view.seats.filter((s) => s.alive).map((s) => s.id));
 
   const causeKey: Record<string, MessageKey> = {
     wolves: 'causeWolves',
@@ -126,6 +130,7 @@
     witch: 'causeWitch',
     vote: 'causeVote',
     hunter: 'causeHunter',
+    heartbreak: 'causeHeartbreak',
   };
 
   function nominate(id: string) {
@@ -133,7 +138,7 @@
   }
 
   const canNominate = $derived(
-    phase.kind === 'day' && !phase.sub && !!you?.alive && !you.silenced && !view.paused,
+    !quick && phase.kind === 'day' && !phase.sub && !!you?.alive && !you.silenced && !view.paused,
   );
   const topSuspects = $derived(
     view.stats
@@ -213,6 +218,11 @@
           </HoldToReveal>
           <Notebook knowledge={you.knowledge} {names} />
         </section>
+        {#if you.turned && phase.kind !== 'over'}
+          <p class="mt-3 rounded-xl bg-wolf/25 p-3 text-center text-sm font-semibold">
+            {t('turnedBanner')}
+          </p>
+        {/if}
       {/if}
     {/if}
     {#if phase.kind === 'reveal' && isHost}
@@ -235,6 +245,11 @@
           <p class="text-center text-2xl font-bold">{yourTeamWon ? t('youWon') : t('youLost')}</p>
         {:else if !you.alive && you.prompt.kind !== 'pick'}
           <p class="rounded-xl bg-night-900 p-4 text-center text-slate-300">💀 {t('dead')}</p>
+          {#if phase.kind === 'day' && phase.sub?.kind === 'ballot'}
+            <div class="mt-3">
+              <BallotBoard votes={phase.sub.votes} voters={living} {names} />
+            </div>
+          {/if}
         {:else if you.prompt.kind === 'pick'}
           {@const prompt = you.prompt}
           <h2 class="mb-1 text-lg font-bold">
@@ -246,6 +261,8 @@
           </h2>
           {#if prompt.note && noteText[prompt.note]}
             <p class="mb-2 text-sm text-moon">{t(noteText[prompt.note]!)}</p>
+          {:else if prompt.purpose === 'cupid'}
+            <p class="mb-2 text-xs text-slate-400">{t('cupidHint')}</p>
           {:else if prompt.purpose === 'suspect'}
             <p class="mb-2 text-xs text-slate-400">{t('suspectHint')}</p>
           {:else if prompt.purpose === 'wolves'}
@@ -306,18 +323,43 @@
               </div>
             {/if}
           {/if}
-          <!-- New question → fresh picker (no stale local selection). -->
-          {#key prompt.purpose}
-            <PlayerPicker
-              options={prompt.options}
-              count={prompt.count}
-              selected={prompt.selected}
-              locked={prompt.locked}
-              {names}
-              marks={wolfHelp?.marks ?? {}}
-              onSubmit={(players) => act(players)}
-            />
-          {/key}
+          {#if prompt.purpose === 'curse'}
+            {@const victim = prompt.options[0]!}
+            <p class="mb-3 text-sm">{t('curseHint', { name: names(victim) })}</p>
+            <div class="flex flex-col gap-2">
+              <button
+                type="button"
+                class="rounded-xl py-3 font-semibold {prompt.selected.includes(victim)
+                  ? 'bg-wolf'
+                  : 'bg-night-800'}"
+                onclick={() => act([victim])}
+              >
+                {t('curseYes', { name: names(victim) })}
+              </button>
+              <button
+                type="button"
+                class="rounded-xl py-3 font-semibold {prompt.selected.length
+                  ? 'bg-night-800'
+                  : 'bg-moon text-night-950'}"
+                onclick={() => act([])}
+              >
+                {t('curseNo')}
+              </button>
+            </div>
+          {:else}
+            <!-- New question → fresh picker (no stale local selection). -->
+            {#key prompt.purpose}
+              <PlayerPicker
+                options={prompt.options}
+                count={prompt.count}
+                selected={prompt.selected}
+                locked={prompt.locked}
+                {names}
+                marks={wolfHelp?.marks ?? {}}
+                onSubmit={(players) => act(players)}
+              />
+            {/key}
+          {/if}
           {#if prompt.purpose === 'hunter'}
             <button
               type="button"
@@ -329,15 +371,24 @@
           {/if}
         {:else if you.prompt.kind === 'witch'}
           {@const prompt = you.prompt}
+          {@const canSave = prompt.canSave !== false}
+          {@const canKill = prompt.canKill !== false}
           <h2 class="mb-1 text-lg font-bold">🧪 {t('witchTitle')}</h2>
-          <p class="mb-3 text-xs text-slate-400">{t('witchOnce')}</p>
+          <p class="mb-3 text-xs text-slate-400">
+            {view.rules === 'viet'
+              ? t('witchPotions', {
+                  save: t(canSave ? 'potionLeft' : 'potionUsed'),
+                  kill: t(canKill ? 'potionLeft' : 'potionUsed'),
+                })
+              : t('witchOnce')}
+          </p>
           <p class="mb-3 text-sm">
             {prompt.targets.length
               ? t('witchTarget', { names: prompt.targets.map(names).join(', ') })
               : t('witchNoTarget')}
           </p>
           <div class="flex flex-col gap-2">
-            {#each prompt.targets as target (target)}
+            {#each canSave ? prompt.targets : [] as target (target)}
               <button
                 type="button"
                 class="rounded-xl py-3 font-semibold {prompt.choice?.action === 'save' &&
@@ -353,14 +404,15 @@
               type="button"
               class="rounded-xl py-3 font-semibold {prompt.choice?.action === 'kill'
                 ? 'bg-wolf'
-                : 'bg-night-800'}"
+                : 'bg-night-800'} disabled:opacity-40"
+              disabled={!canKill}
               onclick={() => (witchKilling = !witchKilling)}
             >
               ☠️ {t('witchKill')}{prompt.choice?.action === 'kill' && prompt.choice.target
                 ? `: ${names(prompt.choice.target)}`
                 : ''}
             </button>
-            {#if witchKilling}
+            {#if witchKilling && canKill}
               <PlayerPicker
                 options={prompt.options}
                 count={1}
@@ -381,6 +433,43 @@
               {t('witchPass')}
             </button>
           </div>
+        {:else if you.prompt.kind === 'ballot'}
+          {@const prompt = you.prompt}
+          <h2 class="mb-1 text-lg font-bold">{t('ballotTitle')}</h2>
+          {#if you.silenced}
+            <p class="mb-2 text-sm text-moon">🤫 {t('silencedYou')}</p>
+          {/if}
+          <ul class="grid grid-cols-2 gap-2 lg:grid-cols-3">
+            {#each prompt.options as id (id)}
+              <li>
+                <button
+                  type="button"
+                  class="min-h-12 w-full rounded-xl px-3 py-2 text-left font-semibold {prompt.voted &&
+                  prompt.yours === id
+                    ? 'bg-wolf'
+                    : 'bg-night-800'}"
+                  aria-pressed={prompt.voted && prompt.yours === id}
+                  onclick={() => conn.send({ t: 'ballot', target: id })}
+                >
+                  🪢 {names(id)}
+                </button>
+              </li>
+            {/each}
+          </ul>
+          <button
+            type="button"
+            class="mt-2 w-full rounded-xl py-3 font-semibold {prompt.voted && prompt.yours === null
+              ? 'bg-moon text-night-950'
+              : 'bg-night-800'}"
+            onclick={() => conn.send({ t: 'ballot', target: null })}
+          >
+            {t('ballotSkip')}
+          </button>
+          {#if phase.kind === 'day' && phase.sub?.kind === 'ballot'}
+            <div class="mt-3">
+              <BallotBoard votes={phase.sub.votes} voters={living} {names} you={conn.you} />
+            </div>
+          {/if}
         {:else if you.prompt.kind === 'second'}
           {@const prompt = you.prompt}
           <p class="mb-3 text-center text-lg">
@@ -456,11 +545,31 @@
             <p class="text-center text-slate-300">
               {t('votesProgress', { n: String(phase.sub.voted), total: String(phase.sub.total) })}
             </p>
+          {:else if phase.sub?.kind === 'ballot'}
+            <BallotBoard votes={phase.sub.votes} voters={living} {names} you={conn.you} />
           {:else if phase.sub?.kind === 'nominated'}
             <p class="text-center text-slate-300">
               {phase.sub.by
                 ? t('secondTitle', { by: names(phase.sub.by), nominee: names(phase.sub.nominee) })
                 : t('secondUnknown', { nominee: names(phase.sub.nominee) })}
+            </p>
+          {:else if quick && !phase.sub && you.alive}
+            {@const pressed = !!conn.you && phase.ready.includes(conn.you)}
+            <button
+              type="button"
+              class="w-full rounded-xl py-4 text-lg font-bold {pressed
+                ? 'bg-night-800 text-ok'
+                : 'bg-moon text-night-950'}"
+              disabled={pressed || view.paused}
+              onclick={() => conn.send({ t: 'ready' })}
+            >
+              {pressed ? t('voteNowDone') : t('voteNow')}
+            </button>
+            <p class="mt-2 text-center text-sm text-slate-400">
+              {t('voteNowCount', {
+                n: String(phase.ready.length),
+                need: String(phase.readyNeeded),
+              })}
             </p>
           {:else if canNominate}
             <p class="mb-2 text-sm text-slate-400">{t('nominateHint')}</p>
@@ -495,7 +604,7 @@
             {#if seat.role}
               <span class="text-sm">
                 {ROLE_ICON[seat.role]}
-                {ROLE_TEXT[i18n.lang][seat.role].name}
+                {roleText(seat.role).name}
               </span>
             {:else if seat.team}
               <span class="text-sm">{TEAM_TEXT[i18n.lang][seat.team]}</span>
@@ -525,7 +634,7 @@
           <div class="rounded-xl bg-night-900 p-4 text-sm">
             <h3 class="mb-2 font-semibold text-slate-300">{t('statsSuspected')}</h3>
             {#each topSuspects as [id, n] (id)}
-              <p>🔎 {names(id)} ({ROLE_TEXT[i18n.lang][view.stats.roles[id]!].name}) · {n}</p>
+              <p>🔎 {names(id)} ({roleText(view.stats.roles[id]!).name}) · {n}</p>
             {/each}
           </div>
         {/if}
@@ -556,7 +665,15 @@
         >
           {view.paused ? `▶️ ${t('resume')}` : `⏸ ${t('pause')}`}
         </button>
-        {#if phase.kind === 'day' && (!phase.sub || phase.sub.kind === 'defense')}
+        {#if phase.kind === 'day' && quick && (!phase.sub || phase.sub.kind === 'ballot')}
+          <button
+            type="button"
+            class="rounded-xl bg-night-800 py-3 font-semibold"
+            onclick={() => conn.send({ t: 'skip' })}
+          >
+            🗳️ {phase.sub ? t('closeBallot') : t('skipToVote')}
+          </button>
+        {:else if phase.kind === 'day' && (!phase.sub || phase.sub.kind === 'defense')}
           <button
             type="button"
             class="rounded-xl bg-night-800 py-3 font-semibold"

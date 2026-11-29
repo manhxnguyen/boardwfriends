@@ -6,15 +6,19 @@
   import { sceneArt } from '../content/art.ts';
   import { callTitle, cueSpeech, cueText } from '../content/narration.ts';
   import { ONE_NIGHT_ICON, ONE_NIGHT_TEXT } from '../content/one-night-roles.ts';
-  import { ROLE_ICON, ROLE_TEXT, TEAM_TEXT } from '../content/roles.ts';
+  import { ROLE_ICON, TEAM_TEXT } from '../content/roles.ts';
+  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t } from '../i18n.svelte.ts';
   import { VOICE_COMMANDS } from '../features.ts';
   import { Listener } from '../listener.svelte.ts';
   import { setTheme, themeFor } from '../theme.ts';
+  import { ruleset } from '../ruleset.svelte.ts';
+  import { deckRoles } from '@bwf/engine';
   import { CLOUD_VOICE, Narrator, VIENEU_PREFIX } from '../narrator.svelte.ts';
   import { qrSvg } from '../qr.ts';
   import { parseVoiceCommand, type VoiceCommand } from '../voice-commands.ts';
   import { WakeLock } from '../wakeLock.svelte.ts';
+  import BallotBoard from './BallotBoard.svelte';
   import Countdown from './Countdown.svelte';
   import FinalCountdown from './FinalCountdown.svelte';
   import GameRecap from './GameRecap.svelte';
@@ -51,6 +55,21 @@
     VOICE_COMMANDS && game?.setup?.voice === true && game.phase === 'playing',
   );
   $effect(() => setTheme(themeFor(game)));
+  $effect(() => {
+    ruleset.viet = game?.setup?.game === 'viet';
+  });
+  /** Cards in play (an automatic Ma sói Việt deck depends on the head count). */
+  const deck = $derived.by(() => {
+    const setup = game?.setup;
+    if (!setup) return null;
+    const seats =
+      game?.phase === 'playing'
+        ? game.play.seats.length
+        : game?.phase === 'dealt'
+          ? game.dealtCount
+          : players.length;
+    return deckRoles(setup, seats);
+  });
   const qr = $derived(qrSvg(joinUrl(code)));
 
   // ---------------------------------------------------------------- narration
@@ -224,8 +243,8 @@
       {/if}
       <RulesButton
         large
-        game={game?.setup?.game ?? 'classic'}
-        classicDeck={game?.setup?.roles ?? null}
+        game={game?.setup?.game ?? 'viet'}
+        classicDeck={deck}
         oneNightDeck={game?.setup?.oneNightRoles ?? null}
       />
       <LangToggle />
@@ -315,7 +334,23 @@
             <FinalCountdown {endsAt} serverNow={() => conn.serverNow()} big />
           </div>
         {/if}
-        {#if phase.kind === 'day' && phase.sub}
+        {#if phase.kind === 'day' && phase.sub?.kind === 'ballot'}
+          <div class="mt-4">
+            <BallotBoard
+              votes={phase.sub.votes}
+              voters={play.seats.filter((s) => s.alive).map((s) => s.id)}
+              {names}
+              big
+            />
+          </div>
+        {:else if phase.kind === 'day' && !phase.sub && play.quickVote}
+          <p class="mt-4 text-2xl text-slate-200">
+            🗳️ {t('voteNowCount', {
+              n: String(phase.ready.length),
+              need: String(phase.readyNeeded),
+            })}
+          </p>
+        {:else if phase.kind === 'day' && phase.sub}
           <p class="mt-4 text-2xl text-slate-200">
             {#if phase.sub.kind === 'voting'}
               🗳️ {t('votingTitle', { nominee: names(phase.sub.nominee) })} · {t('votesProgress', {
@@ -324,7 +359,7 @@
               })}
             {:else if phase.sub.kind === 'defense'}
               🗣️ {t('defenseTitle', { nominee: names(phase.sub.nominee) })}
-            {:else}
+            {:else if phase.sub.kind === 'nominated'}
               ✋ {phase.sub.by
                 ? t('secondTitle', { by: names(phase.sub.by), nominee: names(phase.sub.nominee) })
                 : t('secondUnknown', { nominee: names(phase.sub.nominee) })}
@@ -347,7 +382,7 @@
               {#if seat.role}
                 <p class="mt-1 text-lg text-slate-300">
                   {ROLE_ICON[seat.role]}
-                  {ROLE_TEXT[i18n.lang][seat.role].name}
+                  {roleText(seat.role).name}
                 </p>
               {:else if seat.team}
                 <p class="mt-1 text-lg text-slate-300">{TEAM_TEXT[i18n.lang][seat.team]}</p>

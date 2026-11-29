@@ -1,4 +1,4 @@
-import type { ClassicRoleId, RoleCounts } from '@bwf/protocol';
+import type { ClassicRoleId, ClassicRules, RoleCounts } from '@bwf/protocol';
 
 /**
  * Night script for a human moderator: which roles to call, in which order.
@@ -13,7 +13,16 @@ import type { ClassicRoleId, RoleCounts } from '@bwf/protocol';
 
 /** Everything the moderator calls at night; the wolf pack (Werewolves + Wolf Cub) is one call. */
 export type NightCall =
-  'bodyguard' | 'wolves' | 'mason' | 'witch' | 'seer' | 'sorceress' | 'spellcaster' | 'insomniac';
+  | 'cupid'
+  | 'bodyguard'
+  | 'wolves'
+  | 'curse'
+  | 'mason'
+  | 'witch'
+  | 'seer'
+  | 'sorceress'
+  | 'spellcaster'
+  | 'insomniac';
 
 export interface ScriptStep {
   call: NightCall;
@@ -23,7 +32,7 @@ export interface ScriptStep {
 
 const ORDER: readonly { call: NightCall; roles: readonly ClassicRoleId[] }[] = [
   { call: 'bodyguard', roles: ['bodyguard'] },
-  { call: 'wolves', roles: ['werewolf', 'wolf-cub'] },
+  { call: 'wolves', roles: ['werewolf', 'wolf-cub', 'cursed-wolf'] },
   { call: 'mason', roles: ['mason'] },
   { call: 'witch', roles: ['witch'] },
   { call: 'seer', roles: ['seer'] },
@@ -32,16 +41,33 @@ const ORDER: readonly { call: NightCall; roles: readonly ClassicRoleId[] }[] = [
   { call: 'insomniac', roles: ['insomniac'] },
 ];
 
+/**
+ * Ma sói Việt (VIET-NIGHT-01): Cupid pairs the lovers on night 1, then Bodyguard → Wolves →
+ * Cursed Wolf (curse the victim or not) → Witch (knows the victim) → Seer → Mute Mage.
+ * The Elder and the Half-wolf never wake.
+ */
+const VIET_ORDER: readonly { call: NightCall; roles: readonly ClassicRoleId[] }[] = [
+  { call: 'cupid', roles: ['cupid'] },
+  { call: 'bodyguard', roles: ['bodyguard'] },
+  { call: 'wolves', roles: ['werewolf', 'cursed-wolf'] },
+  { call: 'curse', roles: ['cursed-wolf'] },
+  { call: 'witch', roles: ['witch'] },
+  { call: 'seer', roles: ['seer'] },
+  { call: 'spellcaster', roles: ['spellcaster'] },
+];
+
 /** `firstNightKill`: room variant where wolves already eliminate on night 1 (AD-AUTO-12). */
 export function nightScript(
   roles: RoleCounts,
   night: 'first' | 'later',
   firstNightKill = false,
+  rules: ClassicRules = 'uw',
 ): ScriptStep[] {
   const steps: ScriptStep[] = [];
-  for (const { call, roles: members } of ORDER) {
+  for (const { call, roles: members } of rules === 'viet' ? VIET_ORDER : ORDER) {
     if (!members.some((id) => (roles[id] ?? 0) > 0)) continue;
     if (call === 'mason' && night === 'later') continue; // Masons only meet once.
+    if (call === 'cupid' && night === 'later') continue; // Cupid only acts on night 1.
     steps.push({ call, note: noteFor(call, night, roles, firstNightKill) });
   }
   return steps;

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import type { SetupView } from '@bwf/protocol';
+  import { deckRoles } from '@bwf/engine';
+  import type { GameView, LobbyView, RoleCounts, SetupView } from '@bwf/protocol';
   import { joinUrl, narratorUrl } from '../api.ts';
   import { copyText } from '../clipboard.ts';
   import { RoomConnection, type EndReason } from '../connection.svelte.ts';
   import { t, type MessageKey } from '../i18n.svelte.ts';
   import { rememberName, savedName } from '../identity.ts';
   import { goHome } from '../router.svelte.ts';
+  import { ruleset } from '../ruleset.svelte.ts';
   import { setTheme, themeFor } from '../theme.ts';
   import { WakeLock } from '../wakeLock.svelte.ts';
   import ClassicPlay from './ClassicPlay.svelte';
@@ -41,11 +43,29 @@
 
   // Day/night tone follows the game: the whole phone brightens at dawn and darkens at night.
   $effect(() => setTheme(themeFor(conn.room?.game)));
+  // Role texts and voting words follow the room's rule set.
+  $effect(() => {
+    ruleset.viet = conn.room?.game.setup?.game === 'viet';
+  });
 
   const url = $derived(joinUrl(code));
   const room = $derived(conn.room);
   const game = $derived(room?.game ?? null);
   const isModerator = $derived(game?.phase === 'dealt' ? game.moderatorId === conn.you : false);
+
+  /** Cards in this round (an automatic Ma sói Việt deck depends on how many get a card). */
+  function deckOf(g: GameView, lobby: LobbyView): RoleCounts | null {
+    if (!g.setup) return null;
+    const seats =
+      g.phase === 'dealt'
+        ? g.dealtCount
+        : g.phase === 'playing'
+          ? g.play.seats.length
+          : lobby.players.filter((p) => g.setup?.mode !== 'manual' || p.id !== g.setup.moderatorId)
+              .length;
+    return deckRoles(g.setup, seats);
+  }
+  const deck = $derived(game && room ? deckOf(game, room.lobby) : null);
 
   let toast = $state<string | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +88,7 @@
   $effect(() => {
     if (defaultedModerator || !conn.isHost || !conn.you || game?.phase !== 'setup') return;
     const setup = game.setup;
-    if (!setup || setup.mode !== 'manual' || setup.game !== 'classic') return;
+    if (!setup || setup.mode !== 'manual' || setup.game === 'one-night') return;
     defaultedModerator = true;
     if (setup.moderatorId === null) conn.setup({ ...setup, moderatorId: conn.you });
   });
@@ -128,8 +148,8 @@
   {/if}
   <div class="flex items-center gap-2">
     <RulesButton
-      game={game?.setup?.game ?? 'classic'}
-      classicDeck={game?.setup?.roles ?? null}
+      game={game?.setup?.game ?? 'viet'}
+      classicDeck={deck}
       oneNightDeck={game?.setup?.oneNightRoles ?? null}
     />
     <LangToggle />
@@ -208,7 +228,7 @@
             {#if setup.game === 'one-night' || setup.mode === 'auto'}
               <NarratorLink url={narratorUrl(code)} {code} displays={room.lobby.displays} />
             {/if}
-            {#if setup.game === 'classic'}
+            {#if setup.game !== 'one-night'}
               <DeckBuilder
                 lobby={room.lobby}
                 {setup}
@@ -225,8 +245,8 @@
             {/if}
           {:else}
             <p class="mt-6 text-center text-slate-300">{t('deckChoosing')}</p>
-            {#if game.setup && game.setup.game === 'classic' && Object.keys(game.setup.roles).length}
-              <div class="mt-4"><DeckSummary roles={game.setup.roles} /></div>
+            {#if game.setup && game.setup.game !== 'one-night' && deck && Object.keys(deck).length}
+              <div class="mt-4"><DeckSummary roles={deck} /></div>
             {:else if !game.setup}
               <p class="mt-2 text-center text-sm text-slate-400">{t('deckHidden')}</p>
             {/if}
@@ -252,7 +272,8 @@
         {code}
         round={game.round}
         lobby={room.lobby}
-        roles={game.setup?.roles ?? {}}
+        roles={deck ?? {}}
+        rules={game.setup?.game === 'viet' ? 'viet' : 'uw'}
         assignments={game.assignments}
         firstNightKill={game.setup?.firstNightKill === true}
         clock={game.clock ?? null}
@@ -294,8 +315,8 @@
           {t('seenProgress', { seen: String(game.seenCount), total: String(game.dealtCount) })}
         </p>
       </section>
-      {#if game.setup}
-        <div class="mt-6"><DeckSummary roles={game.setup.roles} /></div>
+      {#if deck}
+        <div class="mt-6"><DeckSummary roles={deck} /></div>
       {/if}
     {/if}
 

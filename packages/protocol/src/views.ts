@@ -1,5 +1,6 @@
 import type {
   ClassicRoleId,
+  ClassicRules,
   GameKind,
   OneNightRoleCounts,
   OneNightRoleId,
@@ -33,7 +34,14 @@ export interface LobbyView {
 export interface SetupView {
   game: GameKind;
   mode: PlayMode;
+  /** Ultimate Werewolf deck (game 'classic'). */
   roles: RoleCounts;
+  /** Ma sói Việt deck, used when `autoRoles` is off. */
+  vietRoles: RoleCounts;
+  /** Ma sói Việt: the deck follows the player count (VIET-SETUP-02). */
+  autoRoles: boolean;
+  /** Ma sói Việt auto: everyone votes for a player or skips (VIET-DAY-01) instead of UW nominations. */
+  quickVote: boolean;
   oneNightRoles: OneNightRoleCounts;
   /** Manual mode: player who runs the game and gets no card. */
   moderatorId: string | null;
@@ -64,7 +72,7 @@ export interface Assignment {
  * 'night' is what players see while the game runs: whether the wolves or the Witch eliminated
  * someone is secret until the game is over (only the stats reveal 'wolves' / 'witch').
  */
-export type DeathCause = 'wolves' | 'witch' | 'night' | 'vote' | 'hunter';
+export type DeathCause = 'wolves' | 'witch' | 'night' | 'vote' | 'hunter' | 'heartbreak';
 
 export interface Death {
   playerId: string;
@@ -74,7 +82,8 @@ export interface Death {
   team: Team | null;
 }
 
-export type Winner = 'village' | 'wolf' | 'tanner';
+/** 'lovers': two lovers from different teams who outlived everyone (Ma sói Việt). */
+export type Winner = 'village' | 'wolf' | 'tanner' | 'lovers';
 
 export type Cue =
   | { k: 'game-start' }
@@ -82,13 +91,18 @@ export type Cue =
   | { k: 'call-open'; call: string; note: string | null }
   | { k: 'call-close'; call: string }
   | { k: 'dawn'; deaths: Death[]; silenced: string | null }
-  | { k: 'day'; n: number; minutes: number }
+  /** `quick`: the day ends with a quick vote instead of nominations. */
+  | { k: 'day'; n: number; minutes: number; quick?: boolean }
   | { k: 'time-warning'; seconds: number }
   | { k: 'nominated'; by: string | null; nominee: string }
   | { k: 'no-second'; nominee: string }
   | { k: 'defense'; nominee: string; seconds?: number }
   | { k: 'voting'; nominee: string }
   | { k: 'vote-result'; nominee: string; eliminate: number; keep: number; eliminated: boolean }
+  /** Quick vote opens (Ma sói Việt). */
+  | { k: 'ballot' }
+  /** Quick vote result: `target` null = nobody is hanged (tie, or skips won). */
+  | { k: 'ballot-result'; target: string | null; votes: number; skips: number }
   | { k: 'eliminated'; death: Death }
   | { k: 'hunter'; hunter: string }
   | { k: 'day-end' }
@@ -114,6 +128,12 @@ export type Knowledge =
   | { k: 'sorceress'; night: number; target: string; isSeer: boolean }
   | { k: 'insomniac'; night: number; woke: boolean }
   | { k: 'witch'; night: number; targets: string[] }
+  /** Cupid's pair: both lovers learn each other and each other's roles. */
+  | { k: 'lovers'; ids: string[]; roles: ClassicRoleId[] }
+  /** You became a werewolf last night (cursed, or bitten as the Half-wolf). */
+  | { k: 'turned'; night: number }
+  /** Elder: the wolves bit you and you used up your spare life. */
+  | { k: 'elder'; night: number }
   | { k: 'on-minion'; ids: string[] }
   | { k: 'on-center'; index: number; role: OneNightRoleId }
   | { k: 'on-player'; target: string; role: OneNightRoleId }
@@ -134,6 +154,8 @@ export type Prompt =
         | 'sorceress'
         | 'spellcaster'
         | 'hunter'
+        | 'cupid'
+        | 'curse'
         | 'on-doppel'
         | 'on-werewolf'
         | 'on-seer'
@@ -158,10 +180,15 @@ export type Prompt =
       targets: string[];
       options: string[];
       choice: { action: 'save' | 'kill' | 'pass'; target: string | null } | null;
+      /** Ma sói Việt: which potions are left (UW: both true, one use in total). */
+      canSave?: boolean;
+      canKill?: boolean;
     }
   | { kind: 'second'; nominee: string; by: string | null }
   | { kind: 'vote'; nominee: string; yours: 'keep' | 'eliminate' | null; forced: boolean }
   | { kind: 'accuse'; options: string[]; yours: string | null }
+  /** Quick vote: `voted` false until you pick someone or skip (`yours` null = skip). */
+  | { kind: 'ballot'; options: string[]; yours: string | null; voted: boolean }
   | { kind: 'sleep' };
 
 // ---------------------------------------------------------------------------
@@ -194,11 +221,16 @@ export type ClassicPhaseView =
       /** Discussion clock; null while a nomination is in progress. */
       endsAt: number | null;
       remainingMs: number;
+      /** Quick vote rooms: players who pressed "vote now", and how many are needed. */
+      ready: string[];
+      readyNeeded: number;
       sub:
         | null
         | { kind: 'nominated'; by: string | null; nominee: string; endsAt: number }
         | { kind: 'defense'; nominee: string; endsAt: number }
-        | { kind: 'voting'; nominee: string; endsAt: number; voted: number; total: number };
+        | { kind: 'voting'; nominee: string; endsAt: number; voted: number; total: number }
+        /** Open quick vote: who picked whom (null = skip), like hands raised at the table. */
+        | { kind: 'ballot'; endsAt: number; votes: Record<string, string | null>; total: number };
     }
   | { kind: 'dusk'; endsAt: number; death: Death }
   | { kind: 'over'; winners: Winner[] };
@@ -215,7 +247,12 @@ export type TimelineEvent =
   | { k: 'sorceress'; target: string; isSeer: boolean }
   | { k: 'silence'; target: string }
   /** A wolf victim who survived, and why. */
-  | { k: 'saved'; target: string; by: 'bodyguard' | 'witch' }
+  | { k: 'saved'; target: string; by: 'bodyguard' | 'witch' | 'elder' }
+  | { k: 'lovers'; ids: string[] }
+  /** Became a werewolf instead of dying. */
+  | { k: 'turned'; target: string; by: 'curse' | 'half-wolf' }
+  /** Quick vote: who voted for whom (null = skip), and who was hanged. */
+  | { k: 'ballot'; votes: Record<string, string | null>; target: string | null }
   | { k: 'death'; playerId: string; cause: DeathCause }
   | { k: 'vote'; nominee: string; eliminate: string[]; keep: string[]; eliminated: boolean }
   | { k: 'shot'; hunter: string; target: string | null };
@@ -228,6 +265,11 @@ export interface ClassicStats {
   votes: VoteRecord[];
   /** How many times each player was the target of night suspicions. */
   suspected: Record<string, number>;
+  /** Everyone who won (older saved games: missing). */
+  winningPlayers?: string[];
+  /** Players who became werewolves during the game. */
+  turned?: string[];
+  lovers?: string[] | null;
 }
 
 export interface ClassicView {
@@ -240,6 +282,10 @@ export interface ClassicView {
   cues: CueEntry[];
   /** Room option: the wolves' victim is the most picked player (AD-AUTO-14). */
   wolfMajority: boolean;
+  /** Rule set (older saved games: missing = 'uw'). */
+  rules?: ClassicRules;
+  /** Quick vote instead of nominations. */
+  quickVote?: boolean;
   /**
    * Which night or day it is, for everyone (dawn, dusk and the Hunter count as the day).
    * Null before night 1 and after the game.
@@ -251,6 +297,8 @@ export interface ClassicView {
     alive: boolean;
     seen: boolean;
     silenced: boolean;
+    /** You became a werewolf during the game (your card still shows the role you were dealt). */
+    turned: boolean;
     knowledge: Knowledge[];
     prompt: Prompt;
   } | null;

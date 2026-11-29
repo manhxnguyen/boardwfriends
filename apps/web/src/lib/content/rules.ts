@@ -31,6 +31,20 @@ const BGG_ONUW = 'https://boardgamegeek.com/boardgame/147949/one-night-ultimate-
 
 export const SOURCES: Record<Lang, Record<GameKind, Source[]>> = {
   vi: {
+    viet: [
+      {
+        id: 'VN',
+        title: 'Luật Ma sói Việt của nhóm',
+        detail:
+          'Luật chơi phổ biến ở Việt Nam, do nhóm chốt ngày 29/11/2026 (docs/rules/viet.md). Gọi vai lần lượt như Ultimate Werewolf, cộng thêm luật nhà.',
+      },
+      {
+        id: 'AD',
+        title: 'Quyết định của ứng dụng',
+        detail:
+          'Những chỗ luật nhóm chưa nói tới, app phải tự quy định (ví dụ thời gian mỗi lượt).',
+      },
+    ],
     classic: [
       {
         id: 'GS',
@@ -74,6 +88,19 @@ export const SOURCES: Record<Lang, Record<GameKind, Source[]>> = {
     ],
   },
   en: {
+    viet: [
+      {
+        id: 'VN',
+        title: 'The group’s Ma sói Việt rules',
+        detail:
+          'Werewolf as commonly played in Vietnam, settled by the group on 29 Nov 2026 (docs/rules/viet.md). Roles are called one by one as in Ultimate Werewolf, plus house rules.',
+      },
+      {
+        id: 'AD',
+        title: 'App decision',
+        detail: 'Where the group’s rules say nothing, the app has to decide (e.g. call lengths).',
+      },
+    ],
     classic: [
       {
         id: 'GS',
@@ -122,6 +149,78 @@ const l = (text: string, ...cite: Cite[]): RuleLine => ({ text, cite });
 
 export const RULES: Record<Lang, Record<GameKind, RuleSection[]>> = {
   vi: {
+    viet: [
+      {
+        title: 'Mục tiêu',
+        lines: [
+          l('Phe Làng thắng khi mọi Sói đã chết.', 'VN'),
+          l('Phe Sói thắng khi số Sói còn sống không ít hơn số người còn lại.', 'VN'),
+          l(
+            'Kẻ chán đời thắng một mình nếu bị dân làng treo cổ; ván kết thúc ngay. Chết ban đêm thì không tính.',
+            'VN',
+          ),
+          l(
+            'Đôi tình nhân khác phe là phe thứ ba: chỉ thắng khi hai người họ là những người cuối cùng còn sống.',
+            'VN',
+          ),
+        ],
+      },
+      {
+        title: 'Chia vai',
+        lines: [
+          l(
+            'Mặc định app tự chia theo số người: luôn có Tiên tri và Bảo vệ; 1 Sói tới 6 người, 2 Sói từ 7, 3 Sói từ 10, 4 Sói từ 14; thêm Phù thuỷ từ 6 người, Thợ săn từ 8, Kẻ chán đời từ 9, Pháp sư câm từ 12; còn lại là Dân làng.',
+            'VN',
+          ),
+          l('Từ 17 người app cho 5 Sói.', 'AD'),
+          l('Tắt "Chia vai tự động" để tự chọn bộ bài. Số Sói phải ít hơn nửa số người.', 'VN'),
+        ],
+      },
+      {
+        title: 'Ban đêm',
+        lines: [
+          l(
+            'Người dẫn truyện gọi lần lượt: Thần tình yêu (chỉ đêm đầu) → Bảo vệ → Sói → Sói nguyền → Phù thuỷ → Tiên tri → Pháp sư câm.',
+            'VN',
+            'AD',
+          ),
+          l('Sói cắn ngay từ đêm đầu.', 'VN'),
+          l(
+            'Sói không cần chọn trùng nhau: người được nhiều Sói chọn nhất bị cắn, hoà thì app bốc ngẫu nhiên.',
+            'VN',
+          ),
+          l('Phù thuỷ thấy người Sói đã chọn, kể cả khi người đó được Bảo vệ canh.', 'VN'),
+          l(
+            'Người bị Sói nguyền hoặc Bán sói bị cắn sẽ thành Sói: sáng hôm sau họ biết điều đó, biết mặt cả bầy và mất năng lực cũ.',
+            'VN',
+          ),
+          l(
+            'Trong app: thay vì nhắm mắt, mọi người cúi nhìn điện thoại của mình. Lượt nào ai cũng bấm, mỗi lượt dài cố định nên không lộ ai có vai.',
+            'AD',
+          ),
+        ],
+      },
+      {
+        title: 'Ban ngày',
+        lines: [
+          l('Sáng ra công bố ai chết đêm qua. Người chết không được nói nữa.', 'VN'),
+          l(
+            'Bỏ phiếu nhanh (mặc định): hết giờ thảo luận, mỗi người chọn một người để treo cổ hoặc bấm Bỏ qua. Ai cũng thấy ai đang bầu ai.',
+            'VN',
+          ),
+          l(
+            'Người nhiều phiếu nhất bị treo cổ. Hoà phiếu, hoặc số Bỏ qua bằng hay nhiều hơn số phiếu cao nhất, thì không ai bị treo. Ai không bầu kịp tính là Bỏ qua.',
+            'VN',
+          ),
+          l('Quá nửa số người còn sống bấm "Bỏ phiếu ngay" thì bỏ phiếu sớm.', 'VN'),
+          l('Mỗi ngày bỏ phiếu một lần, rồi cả làng đi ngủ.', 'VN'),
+          l(
+            'Tắt "Bỏ phiếu nhanh" để dùng cách của Ultimate Werewolf: đề cử, ủng hộ, bào chữa, rồi giữ hay treo.',
+            'AD',
+          ),
+        ],
+      },
+    ],
     classic: [
       {
         title: 'Mục tiêu',
@@ -252,13 +351,91 @@ export const RULES: Record<Lang, Record<GameKind, RuleSection[]>> = {
         lines: [
           l('Phe Làng thắng nếu ít nhất một Sói bị loại.', 'OW'),
           l('Nếu không ai là Sói, phe Làng chỉ thắng khi không ai bị loại.', 'OW'),
-          l('Phe Sói thắng nếu không Sói nào bị loại (và Thợ thuộc da còn sống).', 'OW'),
-          l('Thợ thuộc da chỉ thắng khi chính mình bị loại.', 'OR:5', 'OW'),
+          l('Phe Sói thắng nếu không Sói nào bị loại (và Kẻ chán đời còn sống).', 'OW'),
+          l('Kẻ chán đời chỉ thắng khi chính mình bị loại.', 'OR:5', 'OW'),
         ],
       },
     ],
   },
   en: {
+    viet: [
+      {
+        title: 'Goal',
+        lines: [
+          l('The village wins when every werewolf is dead.', 'VN'),
+          l('The werewolves win once they are at least as many as everyone else alive.', 'VN'),
+          l(
+            'The Tanner wins alone if the village hangs them; the game ends at once. Dying at night does not count.',
+            'VN',
+          ),
+          l(
+            'Lovers from different teams are a third side: they win only if the two of them are the last ones alive.',
+            'VN',
+          ),
+        ],
+      },
+      {
+        title: 'Cards',
+        lines: [
+          l(
+            'By default the app builds the deck from the player count: always a Seer and a Bodyguard; 1 wolf up to 6 players, 2 from 7, 3 from 10, 4 from 14; a Witch from 6 players, a Hunter from 8, the Tanner from 9, the Mute Mage from 12; the rest Villagers.',
+            'VN',
+          ),
+          l('From 17 players the app uses 5 wolves.', 'AD'),
+          l(
+            'Turn off "Automatic deck" to choose the cards yourself. There must be fewer wolves than half the players.',
+            'VN',
+          ),
+        ],
+      },
+      {
+        title: 'Night',
+        lines: [
+          l(
+            'The narrator calls in turn: Cupid (first night only) → Bodyguard → Wolves → Cursed Wolf → Witch → Seer → Mute Mage.',
+            'VN',
+            'AD',
+          ),
+          l('The wolves already bite on the first night.', 'VN'),
+          l(
+            'The wolves need not agree: the player picked by the most wolves is bitten; on a tie the app draws at random.',
+            'VN',
+          ),
+          l(
+            'The Witch sees whoever the wolves picked, even if the Bodyguard protected them.',
+            'VN',
+          ),
+          l(
+            'A cursed player, or a bitten Half-wolf, becomes a werewolf: the next morning they learn it, meet the pack and lose their old power.',
+            'VN',
+          ),
+          l(
+            'In the app: instead of closing your eyes, look down at your own phone. Everyone taps something in every call and each call lasts a fixed time, so nobody can tell who has a role.',
+            'AD',
+          ),
+        ],
+      },
+      {
+        title: 'Day',
+        lines: [
+          l('In the morning the night’s dead are announced. The dead may not speak.', 'VN'),
+          l(
+            'Quick vote (default): when the talk ends, everyone picks a player to hang, or Skip. Everyone sees who votes for whom.',
+            'VN',
+          ),
+          l(
+            'Most votes is hanged. A tie, or at least as many skips as the top votes, hangs nobody. Not voting in time counts as Skip.',
+            'VN',
+          ),
+          l('If more than half of the living press "Vote now", the vote starts early.', 'VN'),
+          l('One vote per day, then the village sleeps.', 'VN'),
+          l(
+            'Turn off "Quick vote" to use the Ultimate Werewolf way: nominate, second, defend, then keep or hang.',
+            'AD',
+          ),
+        ],
+      },
+    ],
     classic: [
       {
         title: 'Goal',
@@ -409,6 +586,10 @@ export const CLASSIC_ROLE_CITES: Record<ClassicRoleId, Cite[]> = {
   spellcaster: ['RR:3'],
   insomniac: ['RR:3'],
   mason: ['RR:3'],
+  cupid: ['VN'],
+  elder: ['VN'],
+  'cursed-wolf': ['VN'],
+  'half-wolf': ['VN'],
 };
 
 export const ONE_NIGHT_ROLE_CITES: Record<OneNightRoleId, Cite[]> = {

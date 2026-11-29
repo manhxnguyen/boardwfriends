@@ -47,3 +47,34 @@ describe('defense time', () => {
     expect([durationEn(15), durationEn(120)]).toEqual(['15 seconds', '2 minutes']);
   });
 });
+
+describe('Ma sói Việt narration', () => {
+  const death = (playerId: string, cause: string) =>
+    ({ playerId, cause, role: null, team: null }) as never;
+
+  it('announces a heartbreak on its own line', () => {
+    const cue = {
+      k: 'dawn',
+      deaths: [death('a', 'night'), death('b', 'heartbreak')],
+      silenced: null,
+    };
+    expect(cueText(cue as never, 'vi', names, false)).toBe(
+      'Trời sáng. Đêm qua, An đã bị loại. Bình chết theo người yêu.',
+    );
+  });
+
+  it('reads the quick vote', () => {
+    expect(cueText({ k: 'day', n: 2, minutes: 3, quick: true }, 'vi', names, false)).toBe(
+      'Ngày thứ 2. Cả làng có 3 phút để thảo luận, rồi bỏ phiếu treo cổ.',
+    );
+    expect(
+      cueText({ k: 'ballot-result', target: null, votes: 0, skips: 3 }, 'vi', names, false),
+    ).toBe('Không đủ phiếu. Hôm nay không ai bị treo cổ.');
+    expect(cueText({ k: 'eliminated', death: death('a', 'vote') }, 'vi', names, false)).toBe(
+      'An bị treo cổ.',
+    );
+    expect(cueText({ k: 'game-over', winners: ['lovers'] }, 'vi', names, false)).toBe(
+      'Đôi tình nhân chiến thắng!',
+    );
+  });
+});
