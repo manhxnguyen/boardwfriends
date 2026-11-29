@@ -72,6 +72,13 @@ export class Narrator {
   /** Sound effects (the wolves' howl); on unless switched off on this screen. */
   sfx = $state(load(SFX_KEY) !== '0');
   #ctx: AudioContext | null = null;
+  /**
+   * Where Web Audio goes. Through a MediaStream into an <audio> element when the browser lets that
+   * element play: Chrome then includes the sound when the tab is cast to a TV. Otherwise straight
+   * to the speakers (strict TV browsers).
+   */
+  #out: AudioNode | null = null;
+  #outElement: HTMLAudioElement | null = null;
   /** Where VieNeu audio comes from: '' (our server) or the local bridge. */
   #vieneuBase = '';
 
@@ -192,6 +199,7 @@ export class Narrator {
       unlock.buffer = this.#ctx.createBuffer(1, 1, 22050);
       unlock.connect(this.#ctx.destination);
       unlock.start();
+      this.#routeOutput(this.#ctx);
     } catch {
       // No Web Audio: effects are skipped and sentences use the <audio> element.
     }
@@ -209,12 +217,35 @@ export class Narrator {
       if (this.#ctx.state === 'running') {
         this.enabled = true;
         this.playError = null;
+        this.#routeOutput(this.#ctx);
         return true;
       }
     } catch {
       // No Web Audio, or not allowed yet.
     }
     return false;
+  }
+
+  /** Sends Web Audio through an <audio> element if it may play (see `#out`), else to the speakers. */
+  #routeOutput(ctx: AudioContext): void {
+    if (this.#outElement) return;
+    this.#out = ctx.destination;
+    try {
+      const stream = ctx.createMediaStreamDestination();
+      const element = new Audio();
+      element.srcObject = stream.stream;
+      this.#outElement = element;
+      element.play().then(
+        () => {
+          this.#out = stream;
+        },
+        () => {
+          this.#outElement = null; // not allowed yet: retried on the next tap
+        },
+      );
+    } catch {
+      // No MediaStream support: the speakers it is.
+    }
   }
 
   setSfx(on: boolean): void {
@@ -277,7 +308,8 @@ export class Narrator {
       // Start generating the next sentence while this one plays (VieNeu takes ~0.5 s each).
       if (this.#queue[0]) this.#prefetch(this.#queue[0]);
       if (item.sfx) {
-        if (this.#ctx) await playHowl(this.#ctx).catch(() => undefined);
+        if (this.#ctx)
+          await playHowl(this.#ctx, undefined, this.#out ?? undefined).catch(() => undefined);
         continue;
       }
       let done = false;
@@ -371,7 +403,7 @@ export class Narrator {
     await new Promise<void>((resolve) => {
       const source = ctx.createBufferSource();
       source.buffer = buffer;
-      source.connect(ctx.destination);
+      source.connect(this.#out ?? ctx.destination);
       source.onended = () => resolve();
       source.start();
     });

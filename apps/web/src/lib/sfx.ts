@@ -14,7 +14,11 @@ const recorded = Object.values(
 let recordedBuffer: Promise<AudioBuffer | null> | null = null;
 
 /** Plays the recorded howl if there is one; resolves false when the synthesized one is needed. */
-async function playRecorded(ctx: BaseAudioContext, volume: number): Promise<boolean> {
+async function playRecorded(
+  ctx: BaseAudioContext,
+  volume: number,
+  out: AudioNode,
+): Promise<boolean> {
   if (!recorded) return false;
   recordedBuffer ??= fetch(recorded)
     .then((r) => r.arrayBuffer())
@@ -24,7 +28,7 @@ async function playRecorded(ctx: BaseAudioContext, volume: number): Promise<bool
   if (!buffer) return false;
   const gain = ctx.createGain();
   gain.gain.value = volume;
-  gain.connect(ctx.destination);
+  gain.connect(out);
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   source.connect(gain);
@@ -40,12 +44,17 @@ async function playRecorded(ctx: BaseAudioContext, volume: number): Promise<bool
  * A wolf howl (about 3.5 s): a lead howl that rises, holds with a slight waver and falls away,
  * a second wolf answering further off, and an echo as if across a forest at night.
  */
-export async function playHowl(ctx: BaseAudioContext, volume = 0.3): Promise<void> {
-  if (await playRecorded(ctx, Math.min(1, volume * 2.5))) return;
-  return synthHowl(ctx, volume);
+/** `out`: where the sound goes (default: the speakers; the narrator routes it for tab casting). */
+export async function playHowl(
+  ctx: BaseAudioContext,
+  volume = 0.3,
+  out: AudioNode = ctx.destination,
+): Promise<void> {
+  if (await playRecorded(ctx, Math.min(1, volume * 2.5), out)) return;
+  return synthHowl(ctx, volume, out);
 }
 
-function synthHowl(ctx: BaseAudioContext, volume: number): Promise<void> {
+function synthHowl(ctx: BaseAudioContext, volume: number, dest: AudioNode): Promise<void> {
   const t0 = ctx.currentTime + 0.05;
   // Master bus with a limiter, so the howl plus its echo never clips.
   const limiter = ctx.createDynamicsCompressor();
@@ -54,7 +63,7 @@ function synthHowl(ctx: BaseAudioContext, volume: number): Promise<void> {
   limiter.ratio.value = 12;
   limiter.attack.value = 0.003;
   limiter.release.value = 0.25;
-  limiter.connect(ctx.destination);
+  limiter.connect(dest);
   const out = ctx.createGain();
   out.gain.value = volume;
 
