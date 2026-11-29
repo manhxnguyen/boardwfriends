@@ -6,10 +6,8 @@
   import { sceneArt } from '../content/art.ts';
   import { callTitle, cueSpeech, cueText } from '../content/narration.ts';
   import { ONE_NIGHT_ICON, ONE_NIGHT_TEXT } from '../content/one-night-roles.ts';
-  import { ROLE_ICON, TEAM_TEXT } from '../content/roles.ts';
-  import { roleText } from '../role-text.svelte.ts';
   import { i18n, t } from '../i18n.svelte.ts';
-  import { VOICE_COMMANDS } from '../features.ts';
+  import { HOWL, VOICE_COMMANDS } from '../features.ts';
   import { Listener } from '../listener.svelte.ts';
   import { setTheme, themeFor } from '../theme.ts';
   import { ruleset } from '../ruleset.svelte.ts';
@@ -19,6 +17,7 @@
   import { parseVoiceCommand, type VoiceCommand } from '../voice-commands.ts';
   import { WakeLock } from '../wakeLock.svelte.ts';
   import BallotBoard from './BallotBoard.svelte';
+  import PlayersBoard from './PlayersBoard.svelte';
   import Countdown from './Countdown.svelte';
   import FinalCountdown from './FinalCountdown.svelte';
   import GameRecap from './GameRecap.svelte';
@@ -103,7 +102,7 @@
         const text = cueText(entry.cue, i18n.lang, names, play.kind === 'one-night');
         // The wolves' turn starts with a howl (narrator screen only; phones stay silent).
         const cue = entry.cue;
-        if (cue.k === 'call-open' && (cue.call === 'wolves' || cue.call === 'werewolf')) {
+        if (HOWL && cue.k === 'call-open' && (cue.call === 'wolves' || cue.call === 'werewolf')) {
           narrator.effect('howl');
         }
         if (text) {
@@ -305,37 +304,64 @@
   {/if}
 
   {#if room && game}
-    {#if !play}
-      <!-- Lobby / manual game: show how to join -->
-      <section class="mt-6 grid items-center gap-6 md:mt-10 md:grid-cols-[auto_1fr] md:gap-12">
-        <div class="mx-auto w-56 rounded-3xl bg-white p-3 md:w-72 2xl:w-96">{@html qr}</div>
+    {#if game.phase === 'dealt'}
+      <!-- Manual game: the moderator runs it; the TV shows night/day and who is out. -->
+      {@const dead = game.dead ?? []}
+      {@const seated = players.filter((p) => p.id !== game.moderatorId)}
+      <section class="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 class="text-4xl font-bold md:text-5xl 2xl:text-7xl">🐺 {t('appName')}</h1>
-          <p class="mt-3 text-xl text-slate-300">{t('scanToJoin')}</p>
-          <p
-            class="mt-2 font-mono text-5xl font-bold tracking-[0.3em] text-moon md:text-6xl 2xl:text-8xl"
-          >
-            {code}
+          {#if game.clock}
+            <h1 class="text-4xl font-bold md:text-6xl 2xl:text-8xl">
+              {game.clock.kind === 'night' ? '🌙' : '☀️'}
+              {t(game.clock.kind === 'night' ? 'phaseNight' : 'phaseDay', {
+                n: String(game.clock.n),
+              })}
+            </h1>
+          {:else}
+            <h1 class="text-3xl font-bold md:text-4xl 2xl:text-6xl">🌙 {t('clockWaiting')}</h1>
+          {/if}
+          {#if game.moderatorId}
+            <p class="mt-1 text-lg text-slate-300 md:text-xl">
+              🎙️ {t('moderatorIs', { name: names(game.moderatorId) })}
+            </p>
+          {/if}
+        </div>
+        <p class="font-mono text-2xl tracking-[0.3em] text-moon">{code}</p>
+      </section>
+      <div class="mt-4">
+        <PlayersBoard
+          seats={seated.map((p) => ({ id: p.id, alive: !dead.includes(p.id) }))}
+          {names}
+        />
+      </div>
+    {:else if !play}
+      <!-- Lobby: how to join, kept small enough for a TV; who is already here. -->
+      <section
+        class="mt-4 grid items-start gap-6 md:grid-cols-[auto_1fr] md:gap-10 2xl:mt-10 2xl:gap-16"
+      >
+        <div class="mx-auto flex flex-col items-center gap-2 md:mx-0">
+          <div class="w-44 rounded-2xl bg-white p-2 md:w-[min(16rem,38vh)] 2xl:w-96">
+            {@html qr}
+          </div>
+          <p class="text-lg text-slate-300">{t('scanToJoin')}</p>
+          <p class="font-mono text-4xl font-bold tracking-[0.3em] text-moon 2xl:text-7xl">{code}</p>
+          <CopyLinkButton url={joinUrl(code)} />
+        </div>
+        <div>
+          <h1 class="text-3xl font-bold md:text-4xl 2xl:text-6xl">🐺 {t('appName')}</h1>
+          <p class="mt-2 text-lg text-slate-400 md:text-xl">
+            {players.length ? t('waitingDeal') : t('waitingPlayers')}
           </p>
-          <div class="mt-3"><CopyLinkButton url={joinUrl(code)} large /></div>
-          <p class="mt-6 text-lg text-slate-400">
-            {players.length
-              ? game.phase === 'setup'
-                ? t('waitingDeal')
-                : t('waitModerator')
-              : t('waitingPlayers')}
-          </p>
-          <ul class="mt-4 flex flex-wrap gap-2">
-            {#each players as p (p.id)}
-              <li
-                class="rounded-full bg-night-800 px-4 py-2 text-lg {p.connected
-                  ? ''
-                  : 'opacity-40'}"
-              >
-                {p.name}
-              </li>
-            {/each}
-          </ul>
+          {#if players.length}
+            <p class="mt-4 mb-2 text-lg text-slate-200 md:text-xl">
+              👥 {t('playersCount', { n: String(players.length) })}
+            </p>
+            <PlayersBoard
+              seats={players.map((p) => ({ id: p.id, alive: true, connected: p.connected }))}
+              {names}
+              counts={false}
+            />
+          {/if}
         </div>
       </section>
     {:else}
@@ -414,32 +440,9 @@
             {/if}
           </p>
         {/if}
-        <ul
-          class="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:text-xl"
-        >
-          {#each play.seats as seat (seat.id)}
-            <li
-              class="rounded-2xl px-4 py-3 {seat.alive
-                ? 'bg-night-800/80'
-                : 'bg-night-950/60 opacity-50'}"
-            >
-              <p class="truncate text-2xl font-semibold {seat.alive ? '' : 'line-through'}">
-                {seat.alive ? '🙂' : '💀'}
-                {names(seat.id)}
-              </p>
-              {#if seat.role}
-                <p class="mt-1 text-lg text-slate-300">
-                  {ROLE_ICON[seat.role]}
-                  {roleText(seat.role).name}{seat.turned
-                    ? ` → ${ROLE_ICON.werewolf} ${roleText('werewolf').name}`
-                    : ''}
-                </p>
-              {:else if seat.team}
-                <p class="mt-1 text-lg text-slate-300">{TEAM_TEXT[i18n.lang][seat.team]}</p>
-              {/if}
-            </li>
-          {/each}
-        </ul>
+        <div class="mt-4 2xl:mt-8">
+          <PlayersBoard seats={play.seats} {names} />
+        </div>
         {#if play.stats?.timeline?.length}
           <div class="mt-8">
             <GameRecap timeline={play.stats.timeline} roles={play.stats.roles} {names} big />
@@ -540,23 +543,25 @@
     >
       🔁 {t('repeat')}
     </button>
-    <label class="flex items-center gap-2">
-      <input
-        type="checkbox"
-        class="size-5 accent-moon"
-        checked={narrator.sfx}
-        onchange={(e) => narrator.setSfx(e.currentTarget.checked)}
-      />
-      🐺 {t('sfxHowl')}
-    </label>
-    {#if narrator.sfx && narrator.enabled}
-      <button
-        type="button"
-        class="rounded-full bg-night-800 px-3 py-1.5"
-        onclick={() => narrator.effect('howl')}
-      >
-        {t('sfxTest')}
-      </button>
+    {#if HOWL}
+      <label class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          class="size-5 accent-moon"
+          checked={narrator.sfx}
+          onchange={(e) => narrator.setSfx(e.currentTarget.checked)}
+        />
+        🐺 {t('sfxHowl')}
+      </label>
+      {#if narrator.sfx && narrator.enabled}
+        <button
+          type="button"
+          class="rounded-full bg-night-800 px-3 py-1.5"
+          onclick={() => narrator.effect('howl')}
+        >
+          {t('sfxTest')}
+        </button>
+      {/if}
     {/if}
     {#if !narrator.serverVieneu}
       <button

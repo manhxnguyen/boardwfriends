@@ -320,6 +320,11 @@ export const playVi = {
   voiceMissingTv:
     'Trình duyệt này không có giọng đọc riêng. Chọn giọng ☁️ Google trong “Giọng đọc” ở cuối trang, hoặc mở trang bằng Chrome.',
   enableSoundHint: 'Bấm phím bất kỳ trên remote, hoặc',
+  aliveCount: 'Còn sống: {n}',
+  deadCount: 'Đã chết: {n}',
+  playersCount: 'Người chơi: {n}',
+  moderatorIs: 'Quản trò: {name}',
+  clockWaiting: 'Chờ quản trò bắt đầu đêm 1',
 };
 
 export type PlayKey = keyof typeof playVi;
@@ -635,4 +640,9 @@ export const playEn: Record<PlayKey, string> = {
   voiceMissingTv:
     'This browser has no voices of its own. Pick the ☁️ Google voice under “Voice” at the bottom, or open the page in Chrome.',
   enableSoundHint: 'Press any key on the remote, or',
+  aliveCount: 'Alive: {n}',
+  deadCount: 'Out: {n}',
+  playersCount: 'Players: {n}',
+  moderatorIs: 'Moderator: {name}',
+  clockWaiting: 'Waiting for the moderator to start night 1',
 };
