@@ -41,6 +41,52 @@ async function playRecorded(
 }
 
 /**
+ * The howl as an audio file: the recorded one, or the synthesized one rendered once to WAV.
+ * Played through an <audio> element, it also reaches the TV when the narrator tab is cast
+ * (Chrome does not carry Web Audio over a tab cast).
+ */
+let howlFile: Promise<{ blob: Blob; recorded: boolean } | null> | null = null;
+
+export function howlAudio(volume = 0.3): Promise<{ blob: Blob; recorded: boolean } | null> {
+  howlFile ??= (async () => {
+    try {
+      if (recorded) return { blob: await (await fetch(recorded)).blob(), recorded: true };
+      const rate = 44_100;
+      const ctx = new OfflineAudioContext(1, Math.round(rate * 4.6), rate);
+      void synthHowl(ctx, volume, ctx.destination);
+      return { blob: wav(await ctx.startRendering()), recorded: false };
+    } catch {
+      return null;
+    }
+  })();
+  return howlFile;
+}
+
+/** 16-bit PCM WAV of the first channel. */
+function wav(buffer: AudioBuffer): Blob {
+  const data = buffer.getChannelData(0);
+  const bytes = new DataView(new ArrayBuffer(44 + data.length * 2));
+  const text = (at: number, s: string) =>
+    [...s].forEach((c, i) => bytes.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  bytes.setUint32(4, 36 + data.length * 2, true);
+  text(8, 'WAVEfmt ');
+  bytes.setUint32(16, 16, true);
+  bytes.setUint16(20, 1, true);
+  bytes.setUint16(22, 1, true);
+  bytes.setUint32(24, buffer.sampleRate, true);
+  bytes.setUint32(28, buffer.sampleRate * 2, true);
+  bytes.setUint16(32, 2, true);
+  bytes.setUint16(34, 16, true);
+  text(36, 'data');
+  bytes.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) {
+    bytes.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i]!)) * 0x7fff, true);
+  }
+  return new Blob([bytes.buffer], { type: 'audio/wav' });
+}
+
+/**
  * A wolf howl (about 3.5 s): a lead howl that rises, holds with a slight waver and falls away,
  * a second wolf answering further off, and an echo as if across a forest at night.
  */
